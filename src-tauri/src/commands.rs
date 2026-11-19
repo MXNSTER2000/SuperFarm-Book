@@ -1,0 +1,366 @@
+use chrono::{DateTime, Utc};
+use tauri::State;
+use crate::db::AppDb;
+use crate::models::{
+    Account, BitFarmSummary, Buff, CreateAccountInput, CreateBuffInput, CreateExpenseInput,
+    CreateIncomeInput, CreateSubscriptionInput, Expense, Income, Settings, Subscription,
+};
+
+#[tauri::command]
+pub async fn get_summary(db: State<'_, AppDb>) -> Result<BitFarmSummary, String> {
+    let income_list: Vec<Income> = db
+        .select("income")
+        .await
+        .map_err(|e| format!("Failed to fetch income: {}", e))?;
+
+    let expense_list: Vec<Expense> = db
+        .select("expense")
+        .await
+        .map_err(|e| format!("Failed to fetch expenses: {}", e))?;
+
+    let accounts: Vec<Account> = db
+        .select("account")
+        .await
+        .map_err(|e| format!("Failed to fetch accounts: {}", e))?;
+
+    let buffs: Vec<Buff> = db
+        .select("buff")
+        .await
+        .map_err(|e| format!("Failed to fetch buffs: {}", e))?;
+
+    let subs: Vec<Subscription> = db
+        .select("subscription")
+        .await
+        .map_err(|e| format!("Failed to fetch subscriptions: {}", e))?;
+
+    let settings: Vec<Settings> = db
+        .select("settings")
+        .await
+        .unwrap_or_default();
+
+    let last_used_rate = settings
+        .first()
+        .and_then(|s| s.last_used_rate)
+        .unwrap_or(15000.0);
+
+    let mut total_bits = 0.0;
+    let mut total_income_idr = 0.0;
+    for inc in income_list {
+        total_bits += inc.bits;
+        total_income_idr += (inc.bits / 1_000_000.0) * inc.rate_per_million;
+    }
+
+    let mut total_expenses_idr = 0.0;
+    for exp in expense_list {
+        total_expenses_idr += exp.amount_idr;
+    }
+
+    let net_profit_idr = total_income_idr - total_expenses_idr;
+    let active_account = accounts.into_iter().find(|a| a.active);
+
+    // Buffs expiring within 7 days
+    let now = Utc::now();
+    let seven_days_later = now + chrono::Duration::days(7);
+    let mut expiring_buffs_count = 0;
+    for b in buffs {
+        if let Ok(exp_dt) = DateTime::parse_from_rfc3339(&b.expires_at) {
+            let exp_utc = exp_dt.with_timezone(&Utc);
+            if exp_utc > now && exp_utc <= seven_days_later {
+                expiring_buffs_count += 1;
+            }
+        }
+    }
+
+    // Active subscriptions
+    let today_str = now.format("%Y-%m-%d").to_string();
+    let mut active_subscriptions_count = 0;
+    for s in subs {
+        if today_str >= s.start_date && today_str <= s.end_date {
+            active_subscriptions_count += 1;
+        }
+    }
+
+    Ok(BitFarmSummary {
+        total_bits,
+        total_income_idr,
+        total_expenses_idr,
+        net_profit_idr,
+        active_account,
+        expiring_buffs_count,
+        active_subscriptions_count,
+        last_used_rate,
+    })
+}
+
+// ----------------- ACCOUNTS -----------------
+
+#[tauri::command]
+pub async fn get_accounts(db: State<'_, AppDb>) -> Result<Vec<Account>, String> {
+    let mut accounts: Vec<Account> = db
+        .select("account")
+        .await
+        .map_err(|e| format!("Failed to fetch accounts: {}", e))?;
+
+    accounts.sort_by(|a, b| b.active.cmp(&a.active).then(a.name.cmp(&b.name)));
+    Ok(accounts)
+}
+
+#[tauri::command]
+pub async fn create_account(
+    db: State<'_, AppDb>,
+    input: CreateAccountInput,
+) -> Result<Account, String> {
+    let now = Utc::now().to_rfc3339();
+    let existing: Vec<Account> = db.select("account").await.unwrap_or_default();
+    let is_first = existing.is_empty();
+
+    let created: Option<Account> = db
+        .create("account")
+        .content(serde_json::json!({
+            "name": input.name,
+            "notes": input.notes,
+            "active": is_first,
+            "created_at": now,
+            "updated_at": now,
+        }))
+        .await
+        .map_err(|e| format!("Failed to create account: {}", e))?;
+
+    created.ok_or_else(|| "Failed to retrieve created account".to_string())
+}
+
+#[tauri::command]
+pub async fn set_active_account(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
+    let clean_id = id.trim_start_matches("account:");
+    db.query("UPDATE account SET active = false")
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let update_query = format!("UPDATE account:{} SET active = true", clean_id);
+    db.query(update_query).await.map_err(|e| e.to_string())?;
+
+    Ok(true)
+}
+
+#[tauri::command]
+pub async fn delete_account(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
+    let clean_id = id.trim_start_matches("account:");
+
+    // Cascading delete to buffs and subscriptions
+    let del_buffs = format!("DELETE buff WHERE account_id = '{}'", clean_id);
+    let _ = db.query(del_buffs).await;
+
+    let del_subs = format!("DELETE subscription WHERE account_id = '{}'", clean_id);
+    let _ = db.query(del_subs).await;
+
+    let _: Option<Account> = db
+        .delete(("account", clean_id))
+        .await
+        .map_err(|e| format!("Failed to delete account: {}", e))?;
+
+    Ok(true)
+}
+
+// ----------------- INCOME -----------------
+
+#[tauri::command]
+pub async fn get_income_list(db: State<'_, AppDb>) -> Result<Vec<Income>, String> {
+    let mut response = db
+        .query("SELECT * FROM income ORDER BY date DESC, created_at DESC")
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let list: Vec<Income> = response.take(0).map_err(|e| e.to_string())?;
+    Ok(list)
+}
+
+#[tauri::command]
+pub async fn create_income(
+    db: State<'_, AppDb>,
+    input: CreateIncomeInput,
+) -> Result<Income, String> {
+    let now = Utc::now().to_rfc3339();
+
+    let created: Option<Income> = db
+        .create("income")
+        .content(serde_json::json!({
+            "date": input.date,
+            "session_label": input.session_label,
+            "bits": input.bits,
+            "rate_per_million": input.rate_per_million,
+            "notes": input.notes,
+            "created_at": now,
+        }))
+        .await
+        .map_err(|e| format!("Failed to log income: {}", e))?;
+
+    // Update last_used_rate in settings
+    let update_rate_query = format!(
+        "UPDATE settings SET last_used_rate = {}",
+        input.rate_per_million
+    );
+    let _ = db.query(update_rate_query).await;
+
+    created.ok_or_else(|| "Failed to retrieve logged income".to_string())
+}
+
+#[tauri::command]
+pub async fn delete_income(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
+    let clean_id = id.trim_start_matches("income:");
+    let _: Option<Income> = db
+        .delete(("income", clean_id))
+        .await
+        .map_err(|e| format!("Failed to delete income: {}", e))?;
+
+    Ok(true)
+}
+
+// ----------------- EXPENSES -----------------
+
+#[tauri::command]
+pub async fn get_expenses_list(db: State<'_, AppDb>) -> Result<Vec<Expense>, String> {
+    let mut response = db
+        .query("SELECT * FROM expense ORDER BY date DESC, created_at DESC")
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let list: Vec<Expense> = response.take(0).map_err(|e| e.to_string())?;
+    Ok(list)
+}
+
+#[tauri::command]
+pub async fn create_expense(
+    db: State<'_, AppDb>,
+    input: CreateExpenseInput,
+) -> Result<Expense, String> {
+    let now = Utc::now().to_rfc3339();
+
+    let created: Option<Expense> = db
+        .create("expense")
+        .content(serde_json::json!({
+            "date": input.date,
+            "label": input.label,
+            "amount_idr": input.amount_idr,
+            "notes": input.notes,
+            "created_at": now,
+        }))
+        .await
+        .map_err(|e| format!("Failed to log expense: {}", e))?;
+
+    created.ok_or_else(|| "Failed to retrieve logged expense".to_string())
+}
+
+#[tauri::command]
+pub async fn delete_expense(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
+    let clean_id = id.trim_start_matches("expense:");
+    let _: Option<Expense> = db
+        .delete(("expense", clean_id))
+        .await
+        .map_err(|e| format!("Failed to delete expense: {}", e))?;
+
+    Ok(true)
+}
+
+// ----------------- BUFFS -----------------
+
+#[tauri::command]
+pub async fn get_buffs(
+    db: State<'_, AppDb>,
+    account_id: Option<String>,
+) -> Result<Vec<Buff>, String> {
+    let query = if let Some(ref aid) = account_id {
+        let clean = aid.trim_start_matches("account:");
+        format!("SELECT * FROM buff WHERE account_id = '{}' ORDER BY expires_at ASC", clean)
+    } else {
+        "SELECT * FROM buff ORDER BY expires_at ASC".to_string()
+    };
+
+    let mut response = db.query(query).await.map_err(|e| e.to_string())?;
+    let buffs: Vec<Buff> = response.take(0).map_err(|e| e.to_string())?;
+    Ok(buffs)
+}
+
+#[tauri::command]
+pub async fn create_buff(db: State<'_, AppDb>, input: CreateBuffInput) -> Result<Buff, String> {
+    let clean_aid = input.account_id.trim_start_matches("account:").to_string();
+
+    let created: Option<Buff> = db
+        .create("buff")
+        .content(serde_json::json!({
+            "account_id": clean_aid,
+            "name": input.name,
+            "period": input.period,
+            "started_at": input.started_at,
+            "expires_at": input.expires_at,
+            "cost_idr": input.cost_idr,
+            "notes": input.notes,
+        }))
+        .await
+        .map_err(|e| format!("Failed to create buff: {}", e))?;
+
+    created.ok_or_else(|| "Failed to retrieve created buff".to_string())
+}
+
+#[tauri::command]
+pub async fn delete_buff(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
+    let clean_id = id.trim_start_matches("buff:");
+    let _: Option<Buff> = db
+        .delete(("buff", clean_id))
+        .await
+        .map_err(|e| format!("Failed to delete buff: {}", e))?;
+
+    Ok(true)
+}
+
+// ----------------- SUBSCRIPTIONS -----------------
+
+#[tauri::command]
+pub async fn get_subscriptions(
+    db: State<'_, AppDb>,
+    account_id: Option<String>,
+) -> Result<Vec<Subscription>, String> {
+    let query = if let Some(ref aid) = account_id {
+        let clean = aid.trim_start_matches("account:");
+        format!("SELECT * FROM subscription WHERE account_id = '{}' ORDER BY end_date ASC", clean)
+    } else {
+        "SELECT * FROM subscription ORDER BY end_date ASC".to_string()
+    };
+
+    let mut response = db.query(query).await.map_err(|e| e.to_string())?;
+    let subs: Vec<Subscription> = response.take(0).map_err(|e| e.to_string())?;
+    Ok(subs)
+}
+
+#[tauri::command]
+pub async fn create_subscription(
+    db: State<'_, AppDb>,
+    input: CreateSubscriptionInput,
+) -> Result<Subscription, String> {
+    let clean_aid = input.account_id.trim_start_matches("account:").to_string();
+
+    let created: Option<Subscription> = db
+        .create("subscription")
+        .content(serde_json::json!({
+            "account_id": clean_aid,
+            "name": input.name,
+            "start_date": input.start_date,
+            "end_date": input.end_date,
+            "cost_idr": input.cost_idr,
+            "notes": input.notes,
+        }))
+        .await
+        .map_err(|e| format!("Failed to create subscription: {}", e))?;
+
+    created.ok_or_else(|| "Failed to retrieve created subscription".to_string())
+}
+
+#[tauri::command]
+pub async fn delete_subscription(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
+    let clean_id = id.trim_start_matches("subscription:");
+    let _: Option<Subscription> = db
+        .delete(("subscription", clean_id))
+        .await
+        .map_err(|e| format!("Failed to delete subscription: {}", e))?;
+
+    Ok(true)
+}
