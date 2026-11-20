@@ -13,7 +13,12 @@
   import { PlusIcon as Plus, PencilSimpleIcon as Pencil } from "phosphor-svelte";
   import CategoryDropdown from "./CategoryDropdown.svelte";
   import { formatIdr, getTodayDateStr } from "$lib/formatters.js";
-  import type { Income, Expense, AccountCategory } from "$lib/types.js";
+  import type {
+    Income,
+    Expense,
+    AccountCategory,
+    RecordIdLike,
+  } from "$lib/types.js";
 
   let {
     open = $bindable(false),
@@ -38,7 +43,7 @@
       notes?: string;
     }) => void;
     onUpdateIncome?: (
-      id: any,
+      id: RecordIdLike,
       data: {
         bitsM: number;
         rate?: number | null;
@@ -54,7 +59,7 @@
       notes?: string;
     }) => void;
     onUpdateExpense?: (
-      id: any,
+      id: RecordIdLike,
       data: {
         label: string;
         amount: number;
@@ -87,7 +92,7 @@
   let newAccountCategory = $state<AccountCategory>("active");
 
   // Sync form inputs when editingItem changes or modal opens
-  let lastLoadedEditId = $state<any>(undefined);
+  let lastLoadedEditId = $state<RecordIdLike | undefined>(undefined);
 
   $effect(() => {
     if (open) {
@@ -134,6 +139,7 @@
   });
 
   function submitIncome() {
+    if (!quickIncomeDate || quickBitsM <= 0) return;
     if (editingItem && "bits" in editingItem) {
       onUpdateIncome?.(editingItem.id, {
         bitsM: quickBitsM,
@@ -156,6 +162,9 @@
   }
 
   function submitExpense() {
+    if (!quickExpenseDate || !quickExpenseLabel || quickExpenseAmount <= 0) {
+      return;
+    }
     if (editingItem && "amount_idr" in editingItem) {
       onUpdateExpense?.(editingItem.id, {
         label: quickExpenseLabel,

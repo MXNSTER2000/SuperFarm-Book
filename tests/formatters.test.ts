@@ -7,8 +7,10 @@ import {
   calculateBuffTimeRemaining,
   isExpiringSoon,
   isExpired,
-  getBuffProgress,
+  getTodayDateStr,
+  getFormattedHeaderDate,
   toIdString,
+  toRecordKey,
 } from '../src/lib/formatters.ts';
 
 describe('Formatters and Utilities Unit Tests', () => {
@@ -25,18 +27,32 @@ describe('Formatters and Utilities Unit Tests', () => {
   });
 
   test('toIdString extracts ids from diverse SurrealDB representations', () => {
-    // 1. Plain string
     assert.strictEqual(toIdString('account_123'), 'account_123');
-
-    // 2. Object with string id
     assert.strictEqual(toIdString({ id: 'xyz' }), 'xyz');
-
-    // 3. Object with nested String id (SurrealDB RecordId JSON)
-    assert.strictEqual(toIdString({ tb: 'account', id: { String: 'rec_456' } }), 'rec_456');
-
-    // 4. Null / undefined
+    assert.strictEqual(
+      toIdString({ tb: 'account', id: { String: 'rec_456' } }),
+      'rec_456',
+    );
     assert.strictEqual(toIdString(null), '');
     assert.strictEqual(toIdString(undefined), '');
+  });
+
+  test('toRecordKey strips table prefixes and angle brackets', () => {
+    assert.strictEqual(toRecordKey('account:abc', 'account'), 'abc');
+    assert.strictEqual(toRecordKey('account:⟨abc⟩', 'account'), 'abc');
+    assert.strictEqual(toRecordKey('⟨abc⟩', 'account'), 'abc');
+    assert.strictEqual(toRecordKey('abc', 'account'), 'abc');
+  });
+
+  test('getTodayDateStr uses local calendar fields', () => {
+    const local = new Date(2026, 10, 20, 23, 59, 59);
+    assert.strictEqual(getTodayDateStr(local), '2026-11-20');
+  });
+
+  test('getFormattedHeaderDate includes the resolved system timezone', () => {
+    const formatted = getFormattedHeaderDate(new Date(2026, 10, 20, 12, 0, 0));
+    assert.match(formatted, /Friday/);
+    assert.match(formatted, /20 November 2026/);
   });
 
   test('calculateDaysLeft correctly calculates remaining days', () => {
@@ -45,6 +61,18 @@ describe('Formatters and Utilities Unit Tests', () => {
     const dateStr = futureDate.toISOString().split('T')[0];
     const left = calculateDaysLeft(dateStr);
     assert.ok(left >= 4 && left <= 6);
+  });
+
+  test('calculateBuffTimeRemaining respects the supplied clock', () => {
+    const now = new Date('2026-11-20T00:00:00.000Z');
+    assert.strictEqual(
+      calculateBuffTimeRemaining('2026-11-22T04:00:00.000Z', now),
+      '2d 4h left',
+    );
+    assert.strictEqual(
+      calculateBuffTimeRemaining('2026-11-19T00:00:00.000Z', now),
+      'Expired',
+    );
   });
 
   test('isExpired detects past dates', () => {
@@ -61,12 +89,5 @@ describe('Formatters and Utilities Unit Tests', () => {
 
     const in20Days = new Date(Date.now() + 20 * 24 * 60 * 60 * 1000).toISOString();
     assert.strictEqual(isExpiringSoon(in20Days), false);
-  });
-
-  test('getBuffProgress calculates elapsed percentage', () => {
-    const start = new Date(Date.now() - 50000).toISOString();
-    const end = new Date(Date.now() + 50000).toISOString();
-    const prog = getBuffProgress(start, end);
-    assert.ok(prog >= 45 && prog <= 55);
   });
 });

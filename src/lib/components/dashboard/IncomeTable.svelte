@@ -9,7 +9,7 @@
   import { Badge } from "$lib/components/ui/badge";
   import { CoinsIcon as Coins, TrashIcon as Trash2, PencilSimpleIcon as Pencil } from "phosphor-svelte";
   import { formatIdr, formatBits } from "$lib/formatters.js";
-  import type { Income } from "$lib/types.js";
+  import type { Income, RecordIdLike } from "$lib/types.js";
 
   let {
     incomeList = [],
@@ -20,7 +20,7 @@
     incomeList: Income[];
     totalIncomeIdr: number;
     onEditIncome?: (inc: Income) => void;
-    onDeleteIncome: (id: any) => void;
+    onDeleteIncome: (id: RecordIdLike) => void;
   } = $props();
 </script>
 

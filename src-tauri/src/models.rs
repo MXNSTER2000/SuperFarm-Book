@@ -33,10 +33,10 @@ pub struct UpdateAccountCategoryInput {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Income {
     pub id: Option<RecordId>,
-    pub date: String,                      // YYYY-MM-DD
-    pub session_label: Option<String>,     // e.g. "Morning grind"
-    pub bits: f64,                         // Absolute count (e.g. 50,000,000)
-    pub rate_per_million: Option<f64>,     // Optional: e.g. 15,000 IDR per 1M (if sold)
+    pub date: String,                  // YYYY-MM-DD
+    pub session_label: Option<String>, // e.g. "Morning grind"
+    pub bits: f64,                     // Absolute count (e.g. 50,000,000)
+    pub rate_per_million: Option<f64>, // Optional: e.g. 15,000 IDR per 1M (if sold)
     pub notes: Option<String>,
     pub created_at: String,
 }
@@ -46,7 +46,7 @@ pub struct CreateIncomeInput {
     pub date: String,
     pub session_label: Option<String>,
     pub bits: f64,
-    pub rate_per_million: Option<f64>,     // Optional: e.g. 15,000 IDR per 1M (if sold)
+    pub rate_per_million: Option<f64>, // Optional: e.g. 15,000 IDR per 1M (if sold)
     pub notes: Option<String>,
 }
 
@@ -63,8 +63,8 @@ pub struct UpdateIncomeInput {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Expense {
     pub id: Option<RecordId>,
-    pub date: String,                      // YYYY-MM-DD
-    pub label: String,                     // e.g. "Electricity", "Proxy / VPN"
+    pub date: String,  // YYYY-MM-DD
+    pub label: String, // e.g. "Electricity", "Proxy / VPN"
     pub amount_idr: f64,
     pub notes: Option<String>,
     pub created_at: String,
@@ -92,7 +92,7 @@ pub struct Buff {
     pub id: Option<RecordId>,
     pub account_id: String,
     pub name: String,
-    pub period: String,                    // "weekly" | "monthly" | "custom"
+    pub period: String, // "weekly" | "monthly" | "custom"
     pub started_at: String,
     pub expires_at: String,
     pub cost_idr: Option<f64>,
@@ -124,8 +124,8 @@ pub struct Subscription {
     pub id: Option<RecordId>,
     pub account_id: String,
     pub name: String,
-    pub start_date: String,                // YYYY-MM-DD
-    pub end_date: String,                  // YYYY-MM-DD
+    pub start_date: String, // YYYY-MM-DD
+    pub end_date: String,   // YYYY-MM-DD
     pub cost_idr: Option<f64>,
     pub notes: Option<String>,
 }

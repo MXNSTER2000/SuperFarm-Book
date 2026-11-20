@@ -15,19 +15,21 @@
     calculateDaysLeft,
     isExpiringSoon,
     isExpired,
-    toIdString,
+    toRecordKey,
   } from "$lib/formatters.js";
   import type {
     Account,
     AccountCategory,
     Buff,
     Subscription,
+    RecordIdLike,
   } from "$lib/types.js";
 
   let {
     accounts = [],
     buffs = [],
     subscriptions = [],
+    now = new Date(),
     onManageAccount = () => {},
     onUpdateCategory = () => {},
     onDeleteAccount = () => {},
@@ -35,9 +37,10 @@
     accounts: Account[];
     buffs: Buff[];
     subscriptions: Subscription[];
+    now?: Date;
     onManageAccount: (acc: Account) => void;
-    onUpdateCategory?: (id: any, category: AccountCategory) => void;
-    onDeleteAccount: (id: any) => void;
+    onUpdateCategory?: (id: RecordIdLike, category: AccountCategory) => void;
+    onDeleteAccount: (id: RecordIdLike) => void;
   } = $props();
 
   // Category filter state
@@ -62,17 +65,17 @@
   );
 
   function getBuffsForAccount(acc: Account): Buff[] {
-    const accIdStr = toIdString(acc.id).replace(/^account:/, "");
+    const accIdStr = toRecordKey(acc.id, "account");
     return buffs.filter((b) => {
-      const bAid = toIdString(b.account_id).replace(/^account:/, "");
+      const bAid = toRecordKey(b.account_id, "account");
       return bAid === accIdStr;
     });
   }
 
   function getSubForAccount(acc: Account): Subscription | undefined {
-    const accIdStr = toIdString(acc.id).replace(/^account:/, "");
+    const accIdStr = toRecordKey(acc.id, "account");
     return subscriptions.find((s) => {
-      const sAid = toIdString(s.account_id).replace(/^account:/, "");
+      const sAid = toRecordKey(s.account_id, "account");
       return sAid === accIdStr;
     });
   }
@@ -165,7 +168,7 @@
                   {acc.name}
                 </div>
                 <div class="text-xs text-muted-foreground">
-                  {acc.notes || "Secondary · Lv. 92 (Asia/Jakarta)"}
+                  {acc.notes || "No notes"}
                 </div>
               </div>
             </Table.Cell>
@@ -190,8 +193,8 @@
                   </Badge>
                 {:else}
                   {#each accBuffs as buff}
-                    {@const exp = isExpired(buff.expires_at)}
-                    {@const soon = isExpiringSoon(buff.expires_at)}
+                    {@const exp = isExpired(buff.expires_at, now)}
+                    {@const soon = isExpiringSoon(buff.expires_at, now)}
                     <Badge
                       variant="outline"
                       class={`text-[11px] font-medium gap-1 rounded-md ${
@@ -202,7 +205,7 @@
                             : "bg-primary/10 text-primary border-primary/20"
                       }`}
                     >
-                      {buff.name} · {calculateBuffTimeRemaining(buff.expires_at)}
+                      {buff.name} · {calculateBuffTimeRemaining(buff.expires_at, now)}
                     </Badge>
                   {/each}
                 {/if}
@@ -217,7 +220,7 @@
                 </div>
                 <div class="text-[11px] text-muted-foreground">
                   {accSub
-                    ? `Renews ${accSub.end_date} (${calculateDaysLeft(accSub.end_date)}d left)`
+                    ? `Renews ${accSub.end_date} (${calculateDaysLeft(accSub.end_date, now)}d left)`
                     : "Storage mule only"}
                 </div>
               </div>
@@ -266,7 +269,7 @@
       <span class="text-destructive font-medium">{bannedCount} banned</span>
     </div>
     <div class="text-primary font-medium">
-      SurrealDB synced: all buff countdowns live
+      SurrealDB synced · countdowns refresh every 30s
     </div>
   </div>
 {/if}

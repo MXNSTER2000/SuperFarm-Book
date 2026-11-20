@@ -4,13 +4,19 @@
 
 export type AccountCategory = "active" | "banned" | "stock";
 
+export type RecordIdLike =
+  | string
+  | { id?: string | { String?: string } }
+  | null;
+
 export interface Account {
-  id: any;
+  id: RecordIdLike;
   name: string;
   notes?: string;
   category?: AccountCategory;
   active: boolean;
   created_at: string;
+  updated_at?: string;
 }
 
 export interface CreateAccountInput {
@@ -20,12 +26,12 @@ export interface CreateAccountInput {
 }
 
 export interface UpdateAccountCategoryInput {
-  id: any;
+  id: RecordIdLike;
   category: AccountCategory;
 }
 
 export interface Income {
-  id: any;
+  id: RecordIdLike;
   date: string;
   session_label?: string;
   bits: number;
@@ -35,7 +41,7 @@ export interface Income {
 }
 
 export interface UpdateIncomeInput {
-  id: any;
+  id: RecordIdLike;
   date: string;
   session_label?: string | null;
   bits: number;
@@ -44,7 +50,7 @@ export interface UpdateIncomeInput {
 }
 
 export interface Expense {
-  id: any;
+  id: RecordIdLike;
   date: string;
   label: string;
   amount_idr: number;
@@ -53,7 +59,7 @@ export interface Expense {
 }
 
 export interface UpdateExpenseInput {
-  id: any;
+  id: RecordIdLike;
   date: string;
   label: string;
   amount_idr: number;
@@ -61,18 +67,18 @@ export interface UpdateExpenseInput {
 }
 
 export interface Buff {
-  id: any;
+  id: RecordIdLike;
   account_id: string;
   name: string;
   period: string;
   started_at: string;
   expires_at: string;
-  cost_idr?: number;
+  cost_idr?: number | null;
   notes?: string;
 }
 
 export interface UpdateBuffInput {
-  id: any;
+  id: RecordIdLike;
   name: string;
   period: string;
   expires_at: string;
@@ -80,12 +86,12 @@ export interface UpdateBuffInput {
 }
 
 export interface Subscription {
-  id: any;
+  id: RecordIdLike;
   account_id: string;
   name: string;
   start_date: string;
   end_date: string;
-  cost_idr?: number;
+  cost_idr?: number | null;
   notes?: string;
 }
 

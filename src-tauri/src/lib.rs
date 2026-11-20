@@ -7,20 +7,14 @@ use tauri::Manager;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_opener::init())
         .setup(|app| {
-            let app_handle = app.handle().clone();
             let app_data_dir = app
                 .path()
                 .app_data_dir()
                 .unwrap_or_else(|_| std::path::PathBuf::from("./data"));
 
-            tauri::async_runtime::block_on(async move {
-                let db = db::init_db(app_data_dir)
-                    .await
-                    .expect("Failed to initialize SurrealDB database");
-                app_handle.manage(db);
-            });
+            let db = tauri::async_runtime::block_on(db::init_db(app_data_dir))?;
+            app.manage(db);
 
             Ok(())
         })
@@ -29,7 +23,6 @@ pub fn run() {
             commands::get_accounts,
             commands::create_account,
             commands::update_account_category,
-            commands::set_active_account,
             commands::delete_account,
             commands::get_income_list,
             commands::create_income,

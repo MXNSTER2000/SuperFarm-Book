@@ -8,7 +8,12 @@
    */
   import { onMount } from "svelte";
   import { api } from "$lib/api.js";
-  import { toIdString, getFormattedHeaderDate } from "$lib/formatters.js";
+  import {
+    toIdString,
+    toRecordKey,
+    getFormattedHeaderDate,
+    getTodayDateStr,
+  } from "$lib/formatters.js";
   import type {
     Account,
     AccountCategory,
@@ -18,6 +23,7 @@
     Subscription,
     BitFarmSummary,
     GameOption,
+    RecordIdLike,
   } from "$lib/types.js";
 
   // Section Components
@@ -51,6 +57,8 @@
   let activeTab = $state("accounts");
   let managingAccount = $state<Account | null>(null);
   let searchQuery = $state("");
+  let nowTick = $state(new Date());
+  let loadError = $state<string | null>(null);
 
   // Game Selector active state
   let selectedGame = $state<GameOption>({
@@ -166,12 +174,27 @@
     ),
   );
 
+  let filteredIncomeTotalIdr = $derived(
+    filteredIncome.reduce(
+      (sum, inc) =>
+        sum +
+        (inc.rate_per_million
+          ? (inc.bits / 1_000_000) * inc.rate_per_million
+          : 0),
+      0,
+    ),
+  );
+
+  let filteredExpenseTotalIdr = $derived(
+    filteredExpenses.reduce((sum, exp) => sum + exp.amount_idr, 0),
+  );
+
   // Active buffs & subscription for the account currently being managed
   let managingAccountBuffs = $derived(
     managingAccount
       ? buffsList.filter((b) => {
-          const aid = toIdString(managingAccount?.id).replace(/^account:/, "");
-          const bAid = toIdString(b.account_id).replace(/^account:/, "");
+          const aid = toRecordKey(managingAccount?.id, "account");
+          const bAid = toRecordKey(b.account_id, "account");
           return bAid === aid;
         })
       : [],
@@ -180,8 +203,8 @@
   let managingAccountSub = $derived(
     managingAccount
       ? subsList.find((s) => {
-          const aid = toIdString(managingAccount?.id).replace(/^account:/, "");
-          const sAid = toIdString(s.account_id).replace(/^account:/, "");
+          const aid = toRecordKey(managingAccount?.id, "account");
+          const sAid = toRecordKey(s.account_id, "account");
           return sAid === aid;
         })
       : undefined,
@@ -192,13 +215,30 @@
   // ==========================================
   async function loadData() {
     loading = true;
+    loadError = null;
     try {
-      summary = await api.getSummary();
-      accounts = await api.getAccounts();
-      incomeList = await api.getIncomeList();
-      expenseList = await api.getExpensesList();
-      buffsList = await api.getBuffs();
-      subsList = await api.getSubscriptions();
+      const [
+        nextSummary,
+        nextAccounts,
+        nextIncome,
+        nextExpenses,
+        nextBuffs,
+        nextSubs,
+      ] = await Promise.all([
+        api.getSummary(),
+        api.getAccounts(),
+        api.getIncomeList(),
+        api.getExpensesList(),
+        api.getBuffs(),
+        api.getSubscriptions(),
+      ]);
+
+      summary = nextSummary;
+      accounts = nextAccounts;
+      incomeList = nextIncome;
+      expenseList = nextExpenses;
+      buffsList = nextBuffs;
+      subsList = nextSubs;
 
       // Refresh managed account reference if active
       if (managingAccount) {
@@ -207,9 +247,13 @@
         );
         if (refreshed) {
           managingAccount = refreshed;
+        } else {
+          managingAccount = null;
         }
       }
     } catch (err) {
+      const message = String(err);
+      loadError = message;
       console.error("Failed to load data from SurrealDB:", err);
     } finally {
       loading = false;
@@ -250,7 +294,7 @@
   }
 
   async function handleUpdateIncome(
-    id: any,
+    id: RecordIdLike,
     data: {
       bitsM: number;
       rate?: number | null;
@@ -277,7 +321,7 @@
     }
   }
 
-  function handleDeleteIncome(id: any) {
+  function handleDeleteIncome(id: RecordIdLike) {
     requestConfirm({
       title: "Delete Income Record",
       description:
@@ -324,7 +368,7 @@
   }
 
   async function handleUpdateExpense(
-    id: any,
+    id: RecordIdLike,
     data: {
       label: string;
       amount: number;
@@ -349,7 +393,7 @@
     }
   }
 
-  function handleDeleteExpense(id: any) {
+  function handleDeleteExpense(id: RecordIdLike) {
     requestConfirm({
       title: "Delete Expense Record",
       description:
@@ -382,7 +426,7 @@
     }
   }
 
-  async function handleUpdateAccountCategory(id: any, category: AccountCategory) {
+  async function handleUpdateAccountCategory(id: RecordIdLike, category: AccountCategory) {
     try {
       await api.updateAccountCategory(id, category);
       await loadData();
@@ -391,7 +435,7 @@
     }
   }
 
-  function handleDeleteAccount(id: any) {
+  function handleDeleteAccount(id: RecordIdLike) {
     requestConfirm({
       title: "Delete Bot Account",
       description:
@@ -433,6 +477,13 @@
           now.getTime() + 30 * 24 * 60 * 60 * 1000,
         ).toISOString();
       } else {
+        if (!data.customExpiry) {
+          showAlert(
+            "Expiry Date Required",
+            "Please choose an expiry date for a custom-period buff.",
+          );
+          return;
+        }
         expires_at = new Date(data.customExpiry + "T23:59:59").toISOString();
       }
 
@@ -451,7 +502,7 @@
   }
 
   async function handleUpdateBuff(data: {
-    id: any;
+    id: RecordIdLike;
     name: string;
     period: string;
     expires_at: string;
@@ -465,13 +516,22 @@
     }
   }
 
-  async function handleDeleteBuff(id: any) {
-    try {
-      await api.deleteBuff(id);
-      await loadData();
-    } catch (err) {
-      showAlert("Error Deleting Buff", String(err));
-    }
+  function handleDeleteBuff(id: RecordIdLike) {
+    requestConfirm({
+      title: "Delete Buff Timer",
+      description:
+        "Are you sure you want to remove this buff timer? This action cannot be undone.",
+      confirmText: "Delete Buff",
+      confirmVariant: "destructive",
+      onConfirm: async () => {
+        try {
+          await api.deleteBuff(id);
+          await loadData();
+        } catch (err) {
+          showAlert("Error Deleting Buff", String(err));
+        }
+      },
+    });
   }
 
   async function handleCreateSubscription(data: {
@@ -495,13 +555,22 @@
     }
   }
 
-  async function handleDeleteSubscription(id: any) {
-    try {
-      await api.deleteSubscription(id);
-      await loadData();
-    } catch (err) {
-      showAlert("Error Removing Subscription", String(err));
-    }
+  function handleDeleteSubscription(id: RecordIdLike) {
+    requestConfirm({
+      title: "Remove Subscription",
+      description:
+        "Are you sure you want to remove this subscription record? This action cannot be undone.",
+      confirmText: "Remove Subscription",
+      confirmVariant: "destructive",
+      onConfirm: async () => {
+        try {
+          await api.deleteSubscription(id);
+          await loadData();
+        } catch (err) {
+          showAlert("Error Removing Subscription", String(err));
+        }
+      },
+    });
   }
 
   function openAddEntryModal() {
@@ -514,6 +583,10 @@
 
   onMount(() => {
     loadData();
+    const timer = window.setInterval(() => {
+      nowTick = new Date();
+    }, 30_000);
+    return () => window.clearInterval(timer);
   });
 </script>
 
@@ -536,6 +609,22 @@
   <main
     class="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6"
   >
+    {#if loadError}
+      <div
+        class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
+      >
+        <span>Failed to load dashboard data: {loadError}</span>
+        <Button
+          size="sm"
+          variant="outline"
+          class="h-8 text-xs cursor-pointer self-start sm:self-auto"
+          onclick={loadData}
+        >
+          Retry
+        </Button>
+      </div>
+    {/if}
+
     <!-- DASHBOARD OVERVIEW (Screens 1, 2 & 3) -->
     <div class="space-y-6">
       <!-- Page Title & Timezone context -->
@@ -622,6 +711,7 @@
               accounts={filteredAccounts}
               buffs={buffsList}
               subscriptions={subsList}
+              now={nowTick}
               onManageAccount={(acc) => (managingAccount = acc)}
               onUpdateCategory={handleUpdateAccountCategory}
               onDeleteAccount={handleDeleteAccount}
@@ -632,7 +722,7 @@
           <Tabs.Content value="income" class="m-0 focus-visible:outline-none">
             <IncomeTable
               incomeList={filteredIncome}
-              totalIncomeIdr={summary.total_income_idr}
+              totalIncomeIdr={filteredIncomeTotalIdr}
               onEditIncome={handleEditIncome}
               onDeleteIncome={handleDeleteIncome}
             />
@@ -642,7 +732,7 @@
           <Tabs.Content value="expenses" class="m-0 focus-visible:outline-none">
             <ExpensesTable
               expenseList={filteredExpenses}
-              totalExpensesIdr={summary.total_expenses_idr}
+              totalExpensesIdr={filteredExpenseTotalIdr}
               onEditExpense={handleEditExpense}
               onDeleteExpense={handleDeleteExpense}
             />
@@ -672,6 +762,7 @@
       account={managingAccount}
       buffs={managingAccountBuffs}
       subscription={managingAccountSub}
+      now={nowTick}
       onClose={() => (managingAccount = null)}
       onUpdateCategory={handleUpdateAccountCategory}
       onCreateBuff={handleCreateBuff}

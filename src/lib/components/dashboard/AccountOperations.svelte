@@ -28,20 +28,28 @@
     isExpiringSoon,
     isExpired,
     getTodayDateStr,
-    toIdString,
+    toRecordKey,
   } from "$lib/formatters.js";
   import type {
     Account,
     AccountCategory,
     Buff,
     Subscription,
+    RecordIdLike,
   } from "$lib/types.js";
+
+  function getDateStrOffset(days: number): string {
+    const d = new Date();
+    d.setDate(d.getDate() + days);
+    return getTodayDateStr(d);
+  }
 
   let {
     open = $bindable(false),
     account,
     buffs = [],
     subscription = undefined,
+    now = new Date(),
     onClose = () => {},
     onUpdateCategory = () => {},
     onCreateBuff = () => {},
@@ -54,8 +62,9 @@
     account: Account;
     buffs: Buff[];
     subscription?: Subscription;
+    now?: Date;
     onClose: () => void;
-    onUpdateCategory?: (id: any, category: AccountCategory) => void;
+    onUpdateCategory?: (id: RecordIdLike, category: AccountCategory) => void;
     onCreateBuff: (buffInput: {
       name: string;
       period: string;
@@ -63,43 +72,46 @@
       cost: number;
     }) => void;
     onUpdateBuff: (buffInput: {
-      id: any;
+      id: RecordIdLike;
       name: string;
       period: string;
       expires_at: string;
       cost_idr?: number | null;
     }) => void;
-    onDeleteBuff: (id: any) => void;
+    onDeleteBuff: (id: RecordIdLike) => void;
     onCreateSubscription: (subInput: {
       name: string;
       startDate: string;
       endDate: string;
       cost: number;
     }) => void;
-    onDeleteSubscription: (id: any) => void;
+    onDeleteSubscription: (id: RecordIdLike) => void;
   } = $props();
 
   // Buff form states
+  let activeTab = $state("buffs");
   let buffName = $state("EXP Drop Buff");
   let buffPeriod = $state("weekly");
-  let buffCustomExpiry = $state(getTodayDateStr());
+  let buffCustomExpiry = $state(getDateStrOffset(7));
   let buffCost = $state(0);
-  let editingBuffId = $state<any>(null);
+  let editingBuffId = $state<RecordIdLike>(null);
 
   // Bot subscription form states
   let subName = $state("");
   let subStartDate = $state(getTodayDateStr());
-  let subEndDate = $state(getTodayDateStr());
+  let subEndDate = $state(getDateStrOffset(30));
   let subCost = $state(150000);
 
-  // Track account ID so inputs are only initialized when opening/switching an account,
-  // preventing user input from being overwritten while typing.
-  let currentLoadedAccId = $state<string | null>(null);
+  // Track the loaded account/subscription so inputs are only initialized when
+  // opening or switching context, preventing user input from being overwritten.
+  let currentLoadedKey = $state<string | null>(null);
 
   $effect(() => {
-    const accIdStr = toIdString(account?.id);
-    if (accIdStr && accIdStr !== currentLoadedAccId) {
-      currentLoadedAccId = accIdStr;
+    const accKey = toRecordKey(account?.id, "account");
+    const subKey = toRecordKey(subscription?.id, "subscription");
+    const loadKey = `${open ? "open" : "closed"}|${accKey}|${subKey}`;
+    if (accKey && loadKey !== currentLoadedKey) {
+      currentLoadedKey = loadKey;
       if (subscription) {
         subName = subscription.name;
         subStartDate = subscription.start_date;
@@ -108,7 +120,7 @@
       } else {
         subName = `${account.name} VIP License`;
         subStartDate = getTodayDateStr();
-        subEndDate = getTodayDateStr();
+        subEndDate = getDateStrOffset(30);
         subCost = 150000;
       }
     }
@@ -129,36 +141,24 @@
     buffName = "EXP Drop Buff";
     buffPeriod = "weekly";
     buffCost = 0;
-    buffCustomExpiry = getTodayDateStr();
+    buffCustomExpiry = getDateStrOffset(7);
   }
 
   function handleBuffSubmit() {
     if (!buffName) return;
 
     if (editingBuffId) {
-      const now = new Date();
-      let expires_at = "";
-      if (buffPeriod === "weekly") {
-        expires_at = new Date(
-          now.getTime() + 7 * 24 * 60 * 60 * 1000,
-        ).toISOString();
-      } else if (buffPeriod === "monthly") {
-        expires_at = new Date(
-          now.getTime() + 30 * 24 * 60 * 60 * 1000,
-        ).toISOString();
-      } else {
-        expires_at = new Date(buffCustomExpiry + "T23:59:59").toISOString();
-      }
-
+      if (!buffCustomExpiry) return;
       onUpdateBuff({
         id: editingBuffId,
         name: buffName,
         period: buffPeriod,
-        expires_at,
+        expires_at: new Date(buffCustomExpiry + "T23:59:59").toISOString(),
         cost_idr: Number(buffCost) || null,
       });
       cancelEditBuff();
     } else {
+      if (buffPeriod === "custom" && !buffCustomExpiry) return;
       onCreateBuff({
         name: buffName,
         period: buffPeriod,
@@ -172,6 +172,7 @@
 
   function handleSubSubmit() {
     if (!subName || !subStartDate || !subEndDate) return;
+    if (subStartDate > subEndDate) return;
     onCreateSubscription({
       name: subName,
       startDate: subStartDate,
@@ -215,10 +216,10 @@
       </Dialog.Description>
     </Dialog.Header>
 
-    <Tabs.Root value="buffs" class="w-full pt-2">
+    <Tabs.Root bind:value={activeTab} class="w-full pt-2">
       <Tabs.List class="grid grid-cols-2 w-full h-9 bg-muted p-1 rounded-lg">
         <Tabs.Trigger value="buffs" class="text-xs font-semibold">
-          Set Buff ({buffs.filter((b) => !isExpired(b.expires_at)).length})
+          Set Buff ({buffs.filter((b) => !isExpired(b.expires_at, now)).length})
         </Tabs.Trigger>
         <Tabs.Trigger value="subscription" class="text-xs font-semibold">
           Bot Subscription
@@ -313,7 +314,7 @@
             </div>
           </div>
 
-          {#if buffPeriod === "custom"}
+          {#if buffPeriod === "custom" || editingBuffId}
             <div class="space-y-1">
               <Label for="modal-buff-custom-exp" class="text-xs"
                 >Expires On</Label
@@ -360,8 +361,8 @@
           {:else}
             <div class="space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
               {#each buffs as buff}
-                {@const expired = isExpired(buff.expires_at)}
-                {@const soon = isExpiringSoon(buff.expires_at)}
+                {@const expired = isExpired(buff.expires_at, now)}
+                {@const soon = isExpiringSoon(buff.expires_at, now)}
                 <div
                   class="p-2.5 rounded-lg border border-border bg-card flex items-center justify-between gap-2 text-xs"
                 >
@@ -389,7 +390,7 @@
                           ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 text-[10px] py-0"
                           : "bg-primary/10 text-primary border-primary/20 text-[10px] py-0"}
                     >
-                      {calculateBuffTimeRemaining(buff.expires_at)}
+                      {calculateBuffTimeRemaining(buff.expires_at, now)}
                     </Badge>
                     <Button
                       variant="ghost"
@@ -444,7 +445,7 @@
                 variant="outline"
                 class="bg-primary/10 text-primary border-primary/20 text-xs"
               >
-                {calculateDaysLeft(subscription.end_date)} days left
+                {calculateDaysLeft(subscription.end_date, now)} days left
               </Badge>
               <Button
                 variant="ghost"

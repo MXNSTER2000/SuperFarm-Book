@@ -7,7 +7,7 @@
   import { Button } from "$lib/components/ui/button";
   import { ReceiptIcon as Receipt, TrashIcon as Trash2, PencilSimpleIcon as Pencil } from "phosphor-svelte";
   import { formatIdr } from "$lib/formatters.js";
-  import type { Expense } from "$lib/types.js";
+  import type { Expense, RecordIdLike } from "$lib/types.js";
 
   let {
     expenseList = [],
@@ -18,7 +18,7 @@
     expenseList: Expense[];
     totalExpensesIdr: number;
     onEditExpense?: (exp: Expense) => void;
-    onDeleteExpense: (id: any) => void;
+    onDeleteExpense: (id: RecordIdLike) => void;
   } = $props();
 </script>
 

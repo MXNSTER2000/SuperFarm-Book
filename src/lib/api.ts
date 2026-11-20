@@ -2,8 +2,19 @@
  * Typed Tauri Backend API Bridge for Super Farm
  */
 import { invoke } from "@tauri-apps/api/core";
-import type { Account, AccountCategory, Income, Expense, Buff, Subscription, BitFarmSummary, UpdateIncomeInput, UpdateExpenseInput } from "./types.js";
-import { toIdString } from "./formatters.js";
+import type {
+  Account,
+  AccountCategory,
+  Income,
+  Expense,
+  Buff,
+  Subscription,
+  BitFarmSummary,
+  RecordIdLike,
+  UpdateIncomeInput,
+  UpdateExpenseInput,
+} from "./types.js";
+import { toIdString, toRecordKey } from "./formatters.js";
 
 export const api = {
   // Summary
@@ -16,12 +27,15 @@ export const api = {
     notes?: string | null;
     category?: AccountCategory;
   }): Promise<Account> => invoke("create_account", { input }),
-  updateAccountCategory: (id: any, category: AccountCategory): Promise<Account> =>
-    invoke("update_account_category", { input: { id: toIdString(id), category } }),
-  deleteAccount: (id: any): Promise<boolean> =>
+  updateAccountCategory: (
+    id: RecordIdLike,
+    category: AccountCategory,
+  ): Promise<Account> =>
+    invoke("update_account_category", {
+      input: { id: toIdString(id), category },
+    }),
+  deleteAccount: (id: RecordIdLike): Promise<boolean> =>
     invoke("delete_account", { id: toIdString(id) }),
-  setActiveAccount: (id: any): Promise<boolean> =>
-    invoke("set_active_account", { id: toIdString(id) }),
 
   // Income
   getIncomeList: (): Promise<Income[]> => invoke("get_income_list"),
@@ -34,7 +48,7 @@ export const api = {
   }): Promise<Income> => invoke("create_income", { input }),
   updateIncome: (input: UpdateIncomeInput): Promise<Income> =>
     invoke("update_income", { input: { ...input, id: toIdString(input.id) } }),
-  deleteIncome: (id: any): Promise<boolean> =>
+  deleteIncome: (id: RecordIdLike): Promise<boolean> =>
     invoke("delete_income", { id: toIdString(id) }),
 
   // Expenses
@@ -47,12 +61,14 @@ export const api = {
   }): Promise<Expense> => invoke("create_expense", { input }),
   updateExpense: (input: UpdateExpenseInput): Promise<Expense> =>
     invoke("update_expense", { input: { ...input, id: toIdString(input.id) } }),
-  deleteExpense: (id: any): Promise<boolean> =>
+  deleteExpense: (id: RecordIdLike): Promise<boolean> =>
     invoke("delete_expense", { id: toIdString(id) }),
 
   // Buffs
-  getBuffs: (accountId?: string | null): Promise<Buff[]> =>
-    invoke("get_buffs", { accountId: accountId ? toIdString(accountId) : null }),
+  getBuffs: (accountId?: RecordIdLike): Promise<Buff[]> =>
+    invoke("get_buffs", {
+      accountId: accountId ? toRecordKey(accountId, "account") : null,
+    }),
   createBuff: (input: {
     account_id: string;
     name: string;
@@ -61,21 +77,29 @@ export const api = {
     expires_at: string;
     cost_idr?: number | null;
     notes?: string | null;
-  }): Promise<Buff> => invoke("create_buff", { input }),
+  }): Promise<Buff> =>
+    invoke("create_buff", {
+      input: {
+        ...input,
+        account_id: toRecordKey(input.account_id, "account"),
+      },
+    }),
   updateBuff: (input: {
-    id: any;
+    id: RecordIdLike;
     name: string;
     period: string;
     expires_at: string;
     cost_idr?: number | null;
   }): Promise<Buff> =>
     invoke("update_buff", { input: { ...input, id: toIdString(input.id) } }),
-  deleteBuff: (id: any): Promise<boolean> =>
+  deleteBuff: (id: RecordIdLike): Promise<boolean> =>
     invoke("delete_buff", { id: toIdString(id) }),
 
   // Subscriptions
-  getSubscriptions: (accountId?: string | null): Promise<Subscription[]> =>
-    invoke("get_subscriptions", { accountId: accountId ? toIdString(accountId) : null }),
+  getSubscriptions: (accountId?: RecordIdLike): Promise<Subscription[]> =>
+    invoke("get_subscriptions", {
+      accountId: accountId ? toRecordKey(accountId, "account") : null,
+    }),
   createSubscription: (input: {
     account_id: string;
     name: string;
@@ -83,7 +107,13 @@ export const api = {
     end_date: string;
     cost_idr?: number | null;
     notes?: string | null;
-  }): Promise<Subscription> => invoke("create_subscription", { input }),
-  deleteSubscription: (id: any): Promise<boolean> =>
+  }): Promise<Subscription> =>
+    invoke("create_subscription", {
+      input: {
+        ...input,
+        account_id: toRecordKey(input.account_id, "account"),
+      },
+    }),
+  deleteSubscription: (id: RecordIdLike): Promise<boolean> =>
     invoke("delete_subscription", { id: toIdString(id) }),
 };

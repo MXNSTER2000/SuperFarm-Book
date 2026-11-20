@@ -1,5 +1,6 @@
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, Local, NaiveDate, Utc};
 use tauri::State;
+
 use crate::db::AppDb;
 use crate::models::{
     Account, BitFarmSummary, Buff, CreateAccountInput, CreateBuffInput, CreateExpenseInput,
@@ -7,22 +8,88 @@ use crate::models::{
     UpdateAccountCategoryInput, UpdateBuffInput, UpdateExpenseInput, UpdateIncomeInput,
 };
 
+// ----------------- HELPERS -----------------
+
 fn extract_key(raw: &str, table: &str) -> String {
-    // 1. If it's a JSON string like {"id":"...", "tb":"..."} or {"id":{"String":"..."}}
-    if let Ok(val) = serde_json::from_str::<serde_json::Value>(raw) {
-        if let Some(id_field) = val.get("id") {
-            if let Some(s) = id_field.as_str() {
-                return s.trim_matches('⟨').trim_matches('⟩').to_string();
-            } else if let Some(s) = id_field.get("String").and_then(|v| v.as_str()) {
-                return s.trim_matches('⟨').trim_matches('⟩').to_string();
-            }
-        }
+    // 1. JSON payloads such as {"id":"..."} or {"id":{"String":"..."}}
+    let parsed = serde_json::from_str::<serde_json::Value>(raw).ok();
+    let inner = parsed
+        .as_ref()
+        .and_then(|val| val.get("id"))
+        .and_then(|id_field| {
+            id_field
+                .as_str()
+                .or_else(|| id_field.get("String").and_then(|v| v.as_str()))
+        });
+    if let Some(inner) = inner {
+        return clean_key(inner, table);
     }
-    // 2. If it's a string like "account:xyz" or "⟨xyz⟩" or "xyz"
-    let prefix = format!("{}:", table);
-    let s = raw.trim_start_matches(&prefix);
-    s.trim_matches('⟨').trim_matches('⟩').trim_matches('"').to_string()
+    clean_key(raw, table)
 }
+
+fn clean_key(raw: &str, table: &str) -> String {
+    let prefix = format!("{}:", table);
+    raw.trim()
+        .trim_start_matches(prefix.as_str())
+        .trim_matches(|c: char| c == '⟨' || c == '⟩' || c == '"' || c == '\'' || c.is_whitespace())
+        .to_string()
+}
+
+fn validate_non_empty(value: &str, field: &str) -> Result<(), String> {
+    if value.trim().is_empty() {
+        Err(format!("{field} is required"))
+    } else {
+        Ok(())
+    }
+}
+
+fn validate_date(value: &str, field: &str) -> Result<(), String> {
+    NaiveDate::parse_from_str(value, "%Y-%m-%d")
+        .map(|_| ())
+        .map_err(|_| format!("{field} must use YYYY-MM-DD format"))
+}
+
+fn validate_timestamp(value: &str, field: &str) -> Result<(), String> {
+    DateTime::parse_from_rfc3339(value)
+        .map(|_| ())
+        .map_err(|_| format!("{field} must be a valid RFC3339 timestamp"))
+}
+
+fn validate_non_negative(value: f64, field: &str) -> Result<(), String> {
+    if !value.is_finite() || value < 0.0 {
+        Err(format!("{field} must be zero or greater"))
+    } else {
+        Ok(())
+    }
+}
+
+fn validate_positive(value: f64, field: &str) -> Result<(), String> {
+    if !value.is_finite() || value <= 0.0 {
+        Err(format!("{field} must be greater than zero"))
+    } else {
+        Ok(())
+    }
+}
+
+fn validate_period(value: &str) -> Result<(), String> {
+    match value {
+        "weekly" | "monthly" | "custom" => Ok(()),
+        _ => Err("period must be weekly, monthly, or custom".to_string()),
+    }
+}
+
+fn validate_category(value: &str) -> Result<(), String> {
+    match value {
+        "active" | "stock" | "banned" => Ok(()),
+        _ => Err("category must be active, stock, or banned".to_string()),
+    }
+}
+
+fn account_id_variants(key: &str) -> (String, String) {
+    (format!("account:{}", key), format!("account:⟨{}⟩", key))
+}
+
+// ----------------- SUMMARY -----------------
 
 #[tauri::command]
 pub async fn get_summary(db: State<'_, AppDb>) -> Result<BitFarmSummary, String> {
@@ -51,10 +118,7 @@ pub async fn get_summary(db: State<'_, AppDb>) -> Result<BitFarmSummary, String>
         .await
         .map_err(|e| format!("Failed to fetch subscriptions: {}", e))?;
 
-    let settings: Vec<Settings> = db
-        .select("settings")
-        .await
-        .unwrap_or_default();
+    let settings: Vec<Settings> = db.select("settings").await.unwrap_or_default();
 
     let last_used_rate = settings
         .first()
@@ -78,7 +142,7 @@ pub async fn get_summary(db: State<'_, AppDb>) -> Result<BitFarmSummary, String>
     let net_profit_idr = total_income_idr - total_expenses_idr;
     let active_account = accounts.into_iter().find(|a| a.active);
 
-    // Buffs expiring within 7 days
+    // Buffs expiring within 7 days (absolute instants, independent of timezone).
     let now = Utc::now();
     let seven_days_later = now + chrono::Duration::days(7);
     let mut expiring_buffs_count = 0;
@@ -91,8 +155,8 @@ pub async fn get_summary(db: State<'_, AppDb>) -> Result<BitFarmSummary, String>
         }
     }
 
-    // Active subscriptions
-    let today_str = now.format("%Y-%m-%d").to_string();
+    // Active subscriptions use the machine's local calendar date.
+    let today_str = Local::now().format("%Y-%m-%d").to_string();
     let mut active_subscriptions_count = 0;
     for s in subs {
         if today_str >= s.start_date && today_str <= s.end_date {
@@ -130,15 +194,21 @@ pub async fn create_account(
     db: State<'_, AppDb>,
     input: CreateAccountInput,
 ) -> Result<Account, String> {
+    validate_non_empty(&input.name, "name")?;
+
     let now = Utc::now().to_rfc3339();
-    let existing: Vec<Account> = db.select("account").await.unwrap_or_default();
+    let existing: Vec<Account> = db
+        .select("account")
+        .await
+        .map_err(|e| format!("Failed to fetch accounts: {}", e))?;
     let is_first = existing.is_empty();
     let category = input.category.unwrap_or_else(|| "active".to_string());
+    validate_category(&category)?;
 
     let created: Option<Account> = db
         .create("account")
         .content(serde_json::json!({
-            "name": input.name,
+            "name": input.name.trim(),
             "notes": input.notes,
             "category": category,
             "active": is_first,
@@ -157,6 +227,9 @@ pub async fn update_account_category(
     input: UpdateAccountCategoryInput,
 ) -> Result<Account, String> {
     let key = extract_key(&input.id, "account");
+    validate_non_empty(&key, "account id")?;
+    validate_category(&input.category)?;
+
     let now = Utc::now().to_rfc3339();
     let query = "UPDATE type::thing('account', $id) MERGE {
         category: $category,
@@ -176,37 +249,28 @@ pub async fn update_account_category(
 }
 
 #[tauri::command]
-pub async fn set_active_account(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
-    let key = extract_key(&id, "account");
-    db.query("UPDATE account SET active = false")
-        .await
-        .map_err(|e| e.to_string())?;
-
-    let update_query = format!("UPDATE type::thing('account', '{}') SET active = true", key);
-    db.query(update_query).await.map_err(|e| e.to_string())?;
-
-    Ok(true)
-}
-
-#[tauri::command]
 pub async fn delete_account(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
     let key = extract_key(&id, "account");
+    validate_non_empty(&key, "account id")?;
+    let (prefixed, bracketed) = account_id_variants(&key);
 
-    // Cascading delete to buffs and subscriptions
-    let del_buffs = format!(
-        "DELETE buff WHERE account_id = '{}' OR account_id = 'account:{}'",
-        key, key
-    );
-    let _ = db.query(del_buffs).await;
+    // Cascading delete to buffs and subscriptions.
+    db.query("DELETE buff WHERE account_id IN [$id, $prefixed, $bracketed]")
+        .bind(("id", key.clone()))
+        .bind(("prefixed", prefixed.clone()))
+        .bind(("bracketed", bracketed.clone()))
+        .await
+        .map_err(|e| format!("Failed to delete account buffs: {}", e))?;
 
-    let del_subs = format!(
-        "DELETE subscription WHERE account_id = '{}' OR account_id = 'account:{}'",
-        key, key
-    );
-    let _ = db.query(del_subs).await;
+    db.query("DELETE subscription WHERE account_id IN [$id, $prefixed, $bracketed]")
+        .bind(("id", key.clone()))
+        .bind(("prefixed", prefixed))
+        .bind(("bracketed", bracketed))
+        .await
+        .map_err(|e| format!("Failed to delete account subscriptions: {}", e))?;
 
-    let del_query = format!("DELETE type::thing('account', '{}')", key);
-    db.query(del_query)
+    db.query("DELETE type::thing('account', $id)")
+        .bind(("id", key))
         .await
         .map_err(|e| format!("Failed to delete account: {}", e))?;
 
@@ -231,6 +295,12 @@ pub async fn create_income(
     db: State<'_, AppDb>,
     input: CreateIncomeInput,
 ) -> Result<Income, String> {
+    validate_date(&input.date, "date")?;
+    validate_positive(input.bits, "bits")?;
+    if let Some(rate) = input.rate_per_million {
+        validate_non_negative(rate, "rate_per_million")?;
+    }
+
     let now = Utc::now().to_rfc3339();
 
     let created: Option<Income> = db
@@ -246,15 +316,11 @@ pub async fn create_income(
         .await
         .map_err(|e| format!("Failed to log income: {}", e))?;
 
-    // Update last_used_rate in settings if provided
-    if let Some(rate) = input.rate_per_million {
-        if rate > 0.0 {
-            let update_rate_query = format!(
-                "UPDATE settings SET last_used_rate = {}",
-                rate
-            );
-            let _ = db.query(update_rate_query).await;
-        }
+    if let Some(rate) = input.rate_per_million.filter(|rate| *rate > 0.0) {
+        db.query("UPDATE settings SET last_used_rate = $rate")
+            .bind(("rate", rate))
+            .await
+            .map_err(|e| format!("Failed to update last used rate: {}", e))?;
     }
 
     created.ok_or_else(|| "Failed to retrieve logged income".to_string())
@@ -266,6 +332,13 @@ pub async fn update_income(
     input: UpdateIncomeInput,
 ) -> Result<Income, String> {
     let key = extract_key(&input.id, "income");
+    validate_non_empty(&key, "income id")?;
+    validate_date(&input.date, "date")?;
+    validate_positive(input.bits, "bits")?;
+    if let Some(rate) = input.rate_per_million {
+        validate_non_negative(rate, "rate_per_million")?;
+    }
+
     let query = "UPDATE type::thing('income', $id) MERGE {
         date: $date,
         session_label: $session_label,
@@ -287,12 +360,11 @@ pub async fn update_income(
 
     let updated: Option<Income> = response.take(0).map_err(|e| e.to_string())?;
 
-    // Update last_used_rate in settings if provided
-    if let Some(rate) = input.rate_per_million {
-        if rate > 0.0 {
-            let update_rate_query = format!("UPDATE settings SET last_used_rate = {}", rate);
-            let _ = db.query(update_rate_query).await;
-        }
+    if let Some(rate) = input.rate_per_million.filter(|rate| *rate > 0.0) {
+        db.query("UPDATE settings SET last_used_rate = $rate")
+            .bind(("rate", rate))
+            .await
+            .map_err(|e| format!("Failed to update last used rate: {}", e))?;
     }
 
     updated.ok_or_else(|| "Failed to retrieve updated income".to_string())
@@ -301,8 +373,9 @@ pub async fn update_income(
 #[tauri::command]
 pub async fn delete_income(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
     let key = extract_key(&id, "income");
-    let del_query = format!("DELETE type::thing('income', '{}')", key);
-    db.query(del_query)
+    validate_non_empty(&key, "income id")?;
+    db.query("DELETE type::thing('income', $id)")
+        .bind(("id", key))
         .await
         .map_err(|e| format!("Failed to delete income: {}", e))?;
 
@@ -327,13 +400,17 @@ pub async fn create_expense(
     db: State<'_, AppDb>,
     input: CreateExpenseInput,
 ) -> Result<Expense, String> {
+    validate_date(&input.date, "date")?;
+    validate_non_empty(&input.label, "label")?;
+    validate_non_negative(input.amount_idr, "amount_idr")?;
+
     let now = Utc::now().to_rfc3339();
 
     let created: Option<Expense> = db
         .create("expense")
         .content(serde_json::json!({
             "date": input.date,
-            "label": input.label,
+            "label": input.label.trim(),
             "amount_idr": input.amount_idr,
             "notes": input.notes,
             "created_at": now,
@@ -350,6 +427,11 @@ pub async fn update_expense(
     input: UpdateExpenseInput,
 ) -> Result<Expense, String> {
     let key = extract_key(&input.id, "expense");
+    validate_non_empty(&key, "expense id")?;
+    validate_date(&input.date, "date")?;
+    validate_non_empty(&input.label, "label")?;
+    validate_non_negative(input.amount_idr, "amount_idr")?;
+
     let query = "UPDATE type::thing('expense', $id) MERGE {
         date: $date,
         label: $label,
@@ -361,7 +443,7 @@ pub async fn update_expense(
         .query(query)
         .bind(("id", key))
         .bind(("date", input.date))
-        .bind(("label", input.label))
+        .bind(("label", input.label.trim().to_string()))
         .bind(("amount_idr", input.amount_idr))
         .bind(("notes", input.notes))
         .await
@@ -374,8 +456,9 @@ pub async fn update_expense(
 #[tauri::command]
 pub async fn delete_expense(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
     let key = extract_key(&id, "expense");
-    let del_query = format!("DELETE type::thing('expense', '{}')", key);
-    db.query(del_query)
+    validate_non_empty(&key, "expense id")?;
+    db.query("DELETE type::thing('expense', $id)")
+        .bind(("id", key))
         .await
         .map_err(|e| format!("Failed to delete expense: {}", e))?;
 
@@ -389,38 +472,47 @@ pub async fn get_buffs(
     db: State<'_, AppDb>,
     account_id: Option<String>,
 ) -> Result<Vec<Buff>, String> {
-    let query = if let Some(ref aid) = account_id {
+    let mut response = if let Some(ref aid) = account_id {
         let key = extract_key(aid, "account");
-        format!("SELECT * FROM buff WHERE account_id = '{}' OR account_id = 'account:{}' ORDER BY expires_at ASC", key, key)
+        validate_non_empty(&key, "account id")?;
+        let (prefixed, bracketed) = account_id_variants(&key);
+        db.query(
+            "SELECT * FROM buff WHERE account_id IN [$id, $prefixed, $bracketed] ORDER BY expires_at ASC",
+        )
+        .bind(("id", key))
+        .bind(("prefixed", prefixed))
+        .bind(("bracketed", bracketed))
+        .await
+        .map_err(|e| e.to_string())?
     } else {
-        "SELECT * FROM buff ORDER BY expires_at ASC".to_string()
+        db.query("SELECT * FROM buff ORDER BY expires_at ASC")
+            .await
+            .map_err(|e| e.to_string())?
     };
 
-    let mut response = db.query(query).await.map_err(|e| e.to_string())?;
     let buffs: Vec<Buff> = response.take(0).map_err(|e| e.to_string())?;
     Ok(buffs)
 }
 
-#[tauri::command]
-pub async fn create_buff(db: State<'_, AppDb>, input: CreateBuffInput) -> Result<Buff, String> {
+pub async fn create_buff_impl(db: &AppDb, input: CreateBuffInput) -> Result<Buff, String> {
     let clean_aid = extract_key(&input.account_id, "account");
-    let duration_mins: i64 = if input.period == "weekly" {
-        7 * 24 * 60
-    } else if input.period == "monthly" {
-        30 * 24 * 60
-    } else {
-        0
-    };
+    validate_non_empty(&clean_aid, "account id")?;
+    validate_non_empty(&input.name, "name")?;
+    validate_period(&input.period)?;
+    validate_timestamp(&input.started_at, "started_at")?;
+    validate_timestamp(&input.expires_at, "expires_at")?;
+    if let Some(cost) = input.cost_idr {
+        validate_non_negative(cost, "cost_idr")?;
+    }
 
     let created: Option<Buff> = db
         .create("buff")
         .content(serde_json::json!({
             "account_id": clean_aid,
-            "name": input.name,
+            "name": input.name.trim(),
             "period": input.period,
             "started_at": input.started_at,
             "expires_at": input.expires_at,
-            "duration_minutes": duration_mins,
             "cost_idr": input.cost_idr,
             "notes": input.notes,
         }))
@@ -431,15 +523,26 @@ pub async fn create_buff(db: State<'_, AppDb>, input: CreateBuffInput) -> Result
 }
 
 #[tauri::command]
+pub async fn create_buff(db: State<'_, AppDb>, input: CreateBuffInput) -> Result<Buff, String> {
+    create_buff_impl(&db, input).await
+}
+
+#[tauri::command]
 pub async fn update_buff(db: State<'_, AppDb>, input: UpdateBuffInput) -> Result<Buff, String> {
     let key = extract_key(&input.id, "buff");
-    let query = format!(
-        "UPDATE type::thing('buff', '{}') SET name = $name, period = $period, expires_at = $expires_at, cost_idr = $cost_idr",
-        key
-    );
+    validate_non_empty(&key, "buff id")?;
+    validate_non_empty(&input.name, "name")?;
+    validate_period(&input.period)?;
+    validate_timestamp(&input.expires_at, "expires_at")?;
+    if let Some(cost) = input.cost_idr {
+        validate_non_negative(cost, "cost_idr")?;
+    }
+
+    let query = "UPDATE type::thing('buff', $id) SET name = $name, period = $period, expires_at = $expires_at, cost_idr = $cost_idr RETURN AFTER";
     let mut resp = db
         .query(query)
-        .bind(("name", input.name))
+        .bind(("id", key))
+        .bind(("name", input.name.trim().to_string()))
         .bind(("period", input.period))
         .bind(("expires_at", input.expires_at))
         .bind(("cost_idr", input.cost_idr))
@@ -453,13 +556,12 @@ pub async fn update_buff(db: State<'_, AppDb>, input: UpdateBuffInput) -> Result
 #[tauri::command]
 pub async fn delete_buff(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
     let key = extract_key(&id, "buff");
-    let del_query = format!("DELETE type::thing('buff', '{}')", key);
-    let _ = db.query(del_query).await;
-    let del_fallback = format!(
-        "DELETE buff WHERE id = buff:⟨{}⟩ OR id = 'buff:{}' OR id = '{}'",
-        key, key, key
-    );
-    let _ = db.query(del_fallback).await;
+    validate_non_empty(&key, "buff id")?;
+    db.query("DELETE type::thing('buff', $id)")
+        .bind(("id", key))
+        .await
+        .map_err(|e| format!("Failed to delete buff: {}", e))?;
+
     Ok(true)
 }
 
@@ -470,14 +572,24 @@ pub async fn get_subscriptions(
     db: State<'_, AppDb>,
     account_id: Option<String>,
 ) -> Result<Vec<Subscription>, String> {
-    let query = if let Some(ref aid) = account_id {
+    let mut response = if let Some(ref aid) = account_id {
         let key = extract_key(aid, "account");
-        format!("SELECT * FROM subscription WHERE account_id = '{}' OR account_id = 'account:{}' ORDER BY end_date ASC", key, key)
+        validate_non_empty(&key, "account id")?;
+        let (prefixed, bracketed) = account_id_variants(&key);
+        db.query(
+            "SELECT * FROM subscription WHERE account_id IN [$id, $prefixed, $bracketed] ORDER BY end_date ASC",
+        )
+        .bind(("id", key))
+        .bind(("prefixed", prefixed))
+        .bind(("bracketed", bracketed))
+        .await
+        .map_err(|e| e.to_string())?
     } else {
-        "SELECT * FROM subscription ORDER BY end_date ASC".to_string()
+        db.query("SELECT * FROM subscription ORDER BY end_date ASC")
+            .await
+            .map_err(|e| e.to_string())?
     };
 
-    let mut response = db.query(query).await.map_err(|e| e.to_string())?;
     let subs: Vec<Subscription> = response.take(0).map_err(|e| e.to_string())?;
     Ok(subs)
 }
@@ -488,36 +600,48 @@ pub async fn create_subscription(
     input: CreateSubscriptionInput,
 ) -> Result<Subscription, String> {
     let clean_aid = extract_key(&input.account_id, "account");
+    validate_non_empty(&clean_aid, "account id")?;
+    validate_non_empty(&input.name, "name")?;
+    validate_date(&input.start_date, "start_date")?;
+    validate_date(&input.end_date, "end_date")?;
+    if input.start_date > input.end_date {
+        return Err("start_date must be before or equal to end_date".to_string());
+    }
+    if let Some(cost) = input.cost_idr {
+        validate_non_negative(cost, "cost_idr")?;
+    }
 
-    // Check if an existing subscription exists for this account
-    let check_query = format!(
-        "SELECT * FROM subscription WHERE account_id = '{}' OR account_id = 'account:{}' LIMIT 1",
-        clean_aid, clean_aid
-    );
-    let mut check_resp = db.query(check_query).await.map_err(|e| e.to_string())?;
-    let existing: Vec<Subscription> = check_resp.take(0).unwrap_or_default();
+    // Upsert: one subscription record per account.
+    let (prefixed, bracketed) = account_id_variants(&clean_aid);
+    let mut check_resp = db
+        .query(
+            "SELECT * FROM subscription WHERE account_id IN [$id, $prefixed, $bracketed] LIMIT 1",
+        )
+        .bind(("id", clean_aid.clone()))
+        .bind(("prefixed", prefixed))
+        .bind(("bracketed", bracketed))
+        .await
+        .map_err(|e| e.to_string())?;
+    let existing: Vec<Subscription> = check_resp.take(0).map_err(|e| e.to_string())?;
 
-    if let Some(sub) = existing.first() {
-        if let Some(ref sub_id) = sub.id {
-            let sub_key = extract_key(&serde_json::to_string(sub_id).unwrap_or_default(), "subscription");
-            let update_query = format!(
-                "UPDATE type::thing('subscription', '{}') SET name = $name, start_date = $start_date, end_date = $end_date, cost_idr = $cost_idr, notes = $notes",
-                sub_key
-            );
-            let mut resp = db
-                .query(update_query)
-                .bind(("name", input.name.clone()))
-                .bind(("start_date", input.start_date.clone()))
-                .bind(("end_date", input.end_date.clone()))
-                .bind(("cost_idr", input.cost_idr))
-                .bind(("notes", input.notes.clone()))
-                .await
-                .map_err(|e| e.to_string())?;
+    if let Some(sub_id) = existing.first().and_then(|sub| sub.id.as_ref()) {
+        let sub_key = extract_key(&sub_id.to_string(), "subscription");
+        let mut resp = db
+            .query(
+                "UPDATE type::thing('subscription', $id) SET name = $name, start_date = $start_date, end_date = $end_date, cost_idr = $cost_idr, notes = $notes RETURN AFTER",
+            )
+            .bind(("id", sub_key))
+            .bind(("name", input.name.trim().to_string()))
+            .bind(("start_date", input.start_date.clone()))
+            .bind(("end_date", input.end_date.clone()))
+            .bind(("cost_idr", input.cost_idr))
+            .bind(("notes", input.notes.clone()))
+            .await
+            .map_err(|e| e.to_string())?;
 
-            let updated: Option<Subscription> = resp.take(0).map_err(|e| e.to_string())?;
-            if let Some(u) = updated {
-                return Ok(u);
-            }
+        let updated: Option<Subscription> = resp.take(0).map_err(|e| e.to_string())?;
+        if let Some(u) = updated {
+            return Ok(u);
         }
     }
 
@@ -525,7 +649,7 @@ pub async fn create_subscription(
         .create("subscription")
         .content(serde_json::json!({
             "account_id": clean_aid,
-            "name": input.name,
+            "name": input.name.trim(),
             "start_date": input.start_date,
             "end_date": input.end_date,
             "cost_idr": input.cost_idr,
@@ -540,12 +664,11 @@ pub async fn create_subscription(
 #[tauri::command]
 pub async fn delete_subscription(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
     let key = extract_key(&id, "subscription");
-    let del_query = format!("DELETE type::thing('subscription', '{}')", key);
-    let _ = db.query(del_query).await;
-    let del_fallback = format!(
-        "DELETE subscription WHERE id = subscription:⟨{}⟩ OR id = 'subscription:{}' OR id = '{}' OR account_id = '{}' OR account_id = 'account:{}'",
-        key, key, key, key, key
-    );
-    let _ = db.query(del_fallback).await;
+    validate_non_empty(&key, "subscription id")?;
+    db.query("DELETE type::thing('subscription', $id)")
+        .bind(("id", key))
+        .await
+        .map_err(|e| format!("Failed to delete subscription: {}", e))?;
+
     Ok(true)
 }

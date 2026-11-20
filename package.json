@@ -15,8 +15,8 @@
   },
   "license": "MIT",
   "dependencies": {
+    "@internationalized/date": "^3.12.4",
     "@tauri-apps/api": "^2",
-    "@tauri-apps/plugin-opener": "^2",
     "bits-ui": "^2.21.0",
     "clsx": "^2.1.1",
     "phosphor-svelte": "^3.1.1",
@@ -24,7 +24,6 @@
     "tailwind-variants": "^3.3.1"
   },
   "devDependencies": {
-    "@internationalized/date": "^3.12.4",
     "@sveltejs/adapter-static": "^3.0.10",
     "@sveltejs/kit": "^2.65.1",
     "@sveltejs/vite-plugin-svelte": "^7.1.2",
