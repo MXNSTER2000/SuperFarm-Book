@@ -40,6 +40,14 @@ export interface Buff {
   notes?: string;
 }
 
+export interface UpdateBuffInput {
+  id: any;
+  name: string;
+  period: string;
+  expires_at: string;
+  cost_idr?: number | null;
+}
+
 export interface Subscription {
   id: any;
   account_id: string;

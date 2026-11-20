@@ -1,6 +1,6 @@
-mod commands;
-mod db;
-mod models;
+pub mod commands;
+pub mod db;
+pub mod models;
 
 use tauri::Manager;
 
@@ -38,6 +38,7 @@ pub fn run() {
             commands::delete_expense,
             commands::get_buffs,
             commands::create_buff,
+            commands::update_buff,
             commands::delete_buff,
             commands::get_subscriptions,
             commands::create_subscription,

@@ -164,13 +164,9 @@
   let managingAccountBuffs = $derived(
     managingAccount
       ? buffsList.filter((b) => {
-          const aid = toIdString(managingAccount?.id);
-          const bAid = toIdString(b.account_id);
-          return (
-            bAid === aid ||
-            bAid === `account:${aid}` ||
-            aid === `account:${bAid}`
-          );
+          const aid = toIdString(managingAccount?.id).replace(/^account:/, "");
+          const bAid = toIdString(b.account_id).replace(/^account:/, "");
+          return bAid === aid;
         })
       : [],
   );
@@ -178,13 +174,9 @@
   let managingAccountSub = $derived(
     managingAccount
       ? subsList.find((s) => {
-          const aid = toIdString(managingAccount?.id);
-          const sAid = toIdString(s.account_id);
-          return (
-            sAid === aid ||
-            sAid === `account:${aid}` ||
-            aid === `account:${sAid}`
-          );
+          const aid = toIdString(managingAccount?.id).replace(/^account:/, "");
+          const sAid = toIdString(s.account_id).replace(/^account:/, "");
+          return sAid === aid;
         })
       : undefined,
   );
@@ -374,21 +366,28 @@
     }
   }
 
-  function handleDeleteBuff(id: any) {
-    requestConfirm({
-      title: "Delete Buff Timer",
-      description: "Are you sure you want to delete this active buff timer?",
-      confirmText: "Delete Buff",
-      confirmVariant: "destructive",
-      onConfirm: async () => {
-        try {
-          await api.deleteBuff(id);
-          await loadData();
-        } catch (err) {
-          showAlert("Error Deleting Buff", String(err));
-        }
-      },
-    });
+  async function handleUpdateBuff(data: {
+    id: any;
+    name: string;
+    period: string;
+    expires_at: string;
+    cost_idr?: number | null;
+  }) {
+    try {
+      await api.updateBuff(data);
+      await loadData();
+    } catch (err) {
+      showAlert("Error Updating Buff", String(err));
+    }
+  }
+
+  async function handleDeleteBuff(id: any) {
+    try {
+      await api.deleteBuff(id);
+      await loadData();
+    } catch (err) {
+      showAlert("Error Deleting Buff", String(err));
+    }
   }
 
   async function handleCreateSubscription(data: {
@@ -409,6 +408,15 @@
       await loadData();
     } catch (err) {
       showAlert("Error Updating Subscription", String(err));
+    }
+  }
+
+  async function handleDeleteSubscription(id: any) {
+    try {
+      await api.deleteSubscription(id);
+      await loadData();
+    } catch (err) {
+      showAlert("Error Removing Subscription", String(err));
     }
   }
 
@@ -566,8 +574,10 @@
       subscription={managingAccountSub}
       onClose={() => (managingAccount = null)}
       onCreateBuff={handleCreateBuff}
+      onUpdateBuff={handleUpdateBuff}
       onDeleteBuff={handleDeleteBuff}
       onCreateSubscription={handleCreateSubscription}
+      onDeleteSubscription={handleDeleteSubscription}
     />
   {/if}
 

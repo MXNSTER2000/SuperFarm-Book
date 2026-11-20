@@ -12,6 +12,7 @@
     calculateDaysLeft,
     isExpiringSoon,
     isExpired,
+    toIdString,
   } from "$lib/formatters.js";
   import type { Account, Buff, Subscription } from "$lib/types.js";
 
@@ -30,26 +31,18 @@
   } = $props();
 
   function getBuffsForAccount(acc: Account): Buff[] {
-    const accIdStr = String(acc.id?.id?.String || acc.id?.id || acc.id);
+    const accIdStr = toIdString(acc.id).replace(/^account:/, "");
     return buffs.filter((b) => {
-      const bAid = String(b.account_id);
-      return (
-        bAid === accIdStr ||
-        bAid === `account:${accIdStr}` ||
-        accIdStr === `account:${bAid}`
-      );
+      const bAid = toIdString(b.account_id).replace(/^account:/, "");
+      return bAid === accIdStr;
     });
   }
 
   function getSubForAccount(acc: Account): Subscription | undefined {
-    const accIdStr = String(acc.id?.id?.String || acc.id?.id || acc.id);
+    const accIdStr = toIdString(acc.id).replace(/^account:/, "");
     return subscriptions.find((s) => {
-      const sAid = String(s.account_id);
-      return (
-        sAid === accIdStr ||
-        sAid === `account:${sAid}` ||
-        accIdStr === `account:${sAid}`
-      );
+      const sAid = toIdString(s.account_id).replace(/^account:/, "");
+      return sAid === accIdStr;
     });
   }
 </script>

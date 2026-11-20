@@ -53,6 +53,14 @@ export const api = {
     cost_idr?: number | null;
     notes?: string | null;
   }): Promise<Buff> => invoke("create_buff", { input }),
+  updateBuff: (input: {
+    id: any;
+    name: string;
+    period: string;
+    expires_at: string;
+    cost_idr?: number | null;
+  }): Promise<Buff> =>
+    invoke("update_buff", { input: { ...input, id: toIdString(input.id) } }),
   deleteBuff: (id: any): Promise<boolean> =>
     invoke("delete_buff", { id: toIdString(id) }),
 

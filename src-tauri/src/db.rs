@@ -31,6 +31,10 @@ pub async fn init_db(app_data_dir: PathBuf) -> Result<AppDb, String> {
 }
 
 async fn init_schema(db: &AppDb) -> Result<(), surrealdb::Error> {
+    // Drop obsolete schema fields that may cause constraint failures on existing databases
+    let _ = db.query("REMOVE FIELD duration_minutes ON TABLE buff;").await;
+    let _ = db.query("REMOVE FIELD IF EXISTS duration_minutes ON TABLE buff;").await;
+
     let schema_query = r#"
         DEFINE TABLE IF NOT EXISTS settings SCHEMAFULL;
         DEFINE FIELD IF NOT EXISTS farm_name ON TABLE settings TYPE string;

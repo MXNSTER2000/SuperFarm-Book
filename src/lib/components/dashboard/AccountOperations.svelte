@@ -15,6 +15,8 @@
     LightningIcon as Lightning,
     CalendarCheckIcon as CalendarClock,
     TrashIcon as Trash2,
+    PencilSimpleIcon as Pencil,
+    XIcon as X,
   } from "phosphor-svelte";
   import {
     formatIdr,
@@ -23,6 +25,7 @@
     isExpiringSoon,
     isExpired,
     getTodayDateStr,
+    toIdString,
   } from "$lib/formatters.js";
   import type { Account, Buff, Subscription } from "$lib/types.js";
 
@@ -33,8 +36,10 @@
     subscription = undefined,
     onClose = () => {},
     onCreateBuff = () => {},
+    onUpdateBuff = () => {},
     onDeleteBuff = () => {},
     onCreateSubscription = () => {},
+    onDeleteSubscription = () => {},
   }: {
     open: boolean;
     account: Account;
@@ -47,6 +52,13 @@
       customExpiry: string;
       cost: number;
     }) => void;
+    onUpdateBuff: (buffInput: {
+      id: any;
+      name: string;
+      period: string;
+      expires_at: string;
+      cost_idr?: number | null;
+    }) => void;
     onDeleteBuff: (id: any) => void;
     onCreateSubscription: (subInput: {
       name: string;
@@ -54,44 +66,94 @@
       endDate: string;
       cost: number;
     }) => void;
+    onDeleteSubscription: (id: any) => void;
   } = $props();
 
-  // Buff form states (simple: name, period, cost - no target account needed)
+  // Buff form states
   let buffName = $state("EXP Drop Buff");
   let buffPeriod = $state("weekly");
   let buffCustomExpiry = $state(getTodayDateStr());
   let buffCost = $state(0);
+  let editingBuffId = $state<any>(null);
 
-  // Bot subscription form states (simple: bot name, start date, end date, cost)
+  // Bot subscription form states
   let subName = $state("");
   let subStartDate = $state(getTodayDateStr());
   let subEndDate = $state(getTodayDateStr());
   let subCost = $state(150000);
 
+  // Track account ID so inputs are only initialized when opening/switching an account,
+  // preventing user input from being overwritten while typing.
+  let currentLoadedAccId = $state<string | null>(null);
+
   $effect(() => {
-    if (subscription) {
-      subName = subscription.name;
-      subStartDate = subscription.start_date;
-      subEndDate = subscription.end_date;
-      if (subscription.cost_idr) subCost = subscription.cost_idr;
-    } else {
-      subName = `${account.name} VIP License`;
-      subStartDate = getTodayDateStr();
-      subEndDate = getTodayDateStr();
-      subCost = 150000;
+    const accIdStr = toIdString(account?.id);
+    if (accIdStr && accIdStr !== currentLoadedAccId) {
+      currentLoadedAccId = accIdStr;
+      if (subscription) {
+        subName = subscription.name;
+        subStartDate = subscription.start_date;
+        subEndDate = subscription.end_date;
+        subCost = subscription.cost_idr || 150000;
+      } else {
+        subName = `${account.name} VIP License`;
+        subStartDate = getTodayDateStr();
+        subEndDate = getTodayDateStr();
+        subCost = 150000;
+      }
     }
   });
 
+  function startEditBuff(b: Buff) {
+    editingBuffId = b.id;
+    buffName = b.name;
+    buffPeriod = b.period || "weekly";
+    buffCost = b.cost_idr || 0;
+    if (b.expires_at) {
+      buffCustomExpiry = b.expires_at.split("T")[0];
+    }
+  }
+
+  function cancelEditBuff() {
+    editingBuffId = null;
+    buffName = "EXP Drop Buff";
+    buffPeriod = "weekly";
+    buffCost = 0;
+    buffCustomExpiry = getTodayDateStr();
+  }
+
   function handleBuffSubmit() {
     if (!buffName) return;
-    onCreateBuff({
-      name: buffName,
-      period: buffPeriod,
-      customExpiry: buffCustomExpiry,
-      cost: Number(buffCost) || 0,
-    });
-    buffName = "";
-    buffCost = 0;
+
+    if (editingBuffId) {
+      const now = new Date();
+      let expires_at = "";
+      if (buffPeriod === "weekly") {
+        expires_at = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+      } else if (buffPeriod === "monthly") {
+        expires_at = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+      } else {
+        expires_at = new Date(buffCustomExpiry + "T23:59:59").toISOString();
+      }
+
+      onUpdateBuff({
+        id: editingBuffId,
+        name: buffName,
+        period: buffPeriod,
+        expires_at,
+        cost_idr: Number(buffCost) || null,
+      });
+      cancelEditBuff();
+    } else {
+      onCreateBuff({
+        name: buffName,
+        period: buffPeriod,
+        customExpiry: buffCustomExpiry,
+        cost: Number(buffCost) || 0,
+      });
+      buffName = "EXP Drop Buff";
+      buffCost = 0;
+    }
   }
 
   function handleSubSubmit() {
@@ -133,11 +195,23 @@
 
       <!-- TAB 1: SET BUFF -->
       <Tabs.Content value="buffs" class="space-y-4 pt-3 focus-visible:outline-none">
-        <!-- New Buff Form (No target account needed) -->
+        <!-- New / Edit Buff Form -->
         <div class="p-3.5 rounded-xl border border-border bg-muted/30 space-y-3">
-          <div class="text-xs font-semibold text-foreground flex items-center gap-1.5">
-            <Lightning class="w-4 h-4 text-primary" />
-            <span>Apply New Buff</span>
+          <div class="flex items-center justify-between">
+            <div class="text-xs font-semibold text-foreground flex items-center gap-1.5">
+              <Lightning class="w-4 h-4 text-primary" />
+              <span>{editingBuffId ? "Modify Existing Buff" : "Apply New Buff"}</span>
+            </div>
+            {#if editingBuffId}
+              <Button
+                variant="ghost"
+                size="sm"
+                class="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer gap-1"
+                onclick={cancelEditBuff}
+              >
+                <X class="w-3 h-3" /> Cancel Edit
+              </Button>
+            {/if}
           </div>
 
           <div class="space-y-1">
@@ -193,8 +267,13 @@
             class="w-full gap-1.5 h-8.5 text-xs font-medium cursor-pointer"
             onclick={handleBuffSubmit}
           >
-            <Lightning class="w-3.5 h-3.5" />
-            <span>Apply Buff</span>
+            {#if editingBuffId}
+              <Pencil class="w-3.5 h-3.5" />
+              <span>Update Buff</span>
+            {:else}
+              <Lightning class="w-3.5 h-3.5" />
+              <span>Apply Buff</span>
+            {/if}
           </Button>
         </div>
 
@@ -226,7 +305,7 @@
                     </div>
                   </div>
 
-                  <div class="flex items-center gap-2 shrink-0">
+                  <div class="flex items-center gap-1.5 shrink-0">
                     <Badge
                       variant="outline"
                       class={expired
@@ -237,6 +316,15 @@
                     >
                       {calculateBuffTimeRemaining(buff.expires_at)}
                     </Badge>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      class="h-6 w-6 text-muted-foreground hover:text-primary rounded-md cursor-pointer"
+                      onclick={() => startEditBuff(buff)}
+                      title="Edit buff"
+                    >
+                      <Pencil class="w-3 h-3" />
+                    </Button>
                     <Button
                       variant="ghost"
                       size="icon"
@@ -266,15 +354,26 @@
               {subscription ? subscription.name : "Free Tier (No active paid license)"}
             </div>
           </div>
-          {#if subscription}
-            <Badge variant="outline" class="bg-primary/10 text-primary border-primary/20 text-xs">
-              {calculateDaysLeft(subscription.end_date)} days left
-            </Badge>
-          {:else}
-            <Badge variant="outline" class="text-muted-foreground border-border text-xs">
-              Unlicensed
-            </Badge>
-          {/if}
+          <div class="flex items-center gap-2">
+            {#if subscription}
+              <Badge variant="outline" class="bg-primary/10 text-primary border-primary/20 text-xs">
+                {calculateDaysLeft(subscription.end_date)} days left
+              </Badge>
+              <Button
+                variant="ghost"
+                size="icon"
+                class="h-7 w-7 text-muted-foreground hover:text-destructive rounded-md cursor-pointer"
+                onclick={() => onDeleteSubscription(subscription.id)}
+                title="Remove subscription / revert to Free Tier"
+              >
+                <Trash2 class="w-3.5 h-3.5" />
+              </Button>
+            {:else}
+              <Badge variant="outline" class="text-muted-foreground border-border text-xs">
+                Unlicensed
+              </Badge>
+            {/if}
+          </div>
         </div>
 
         <!-- Subscription Form: Bot Name, Start & End Date, Cost -->
@@ -335,7 +434,7 @@
     </Tabs.Root>
 
     <Dialog.Footer class="pt-2">
-      <Button variant="outline" size="sm" onclick={onClose} class="text-xs">
+      <Button variant="outline" size="sm" onclick={onClose} class="text-xs cursor-pointer">
         Close
       </Button>
     </Dialog.Footer>

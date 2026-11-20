@@ -79,6 +79,15 @@ pub struct CreateBuffInput {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateBuffInput {
+    pub id: String,
+    pub name: String,
+    pub period: String,
+    pub expires_at: String,
+    pub cost_idr: Option<f64>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Subscription {
     pub id: Option<RecordId>,
     pub account_id: String,

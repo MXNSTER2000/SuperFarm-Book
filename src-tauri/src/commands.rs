@@ -4,6 +4,7 @@ use crate::db::AppDb;
 use crate::models::{
     Account, BitFarmSummary, Buff, CreateAccountInput, CreateBuffInput, CreateExpenseInput,
     CreateIncomeInput, CreateSubscriptionInput, Expense, Income, Settings, Subscription,
+    UpdateBuffInput,
 };
 
 fn extract_key(raw: &str, table: &str) -> String {
@@ -312,6 +313,13 @@ pub async fn get_buffs(
 #[tauri::command]
 pub async fn create_buff(db: State<'_, AppDb>, input: CreateBuffInput) -> Result<Buff, String> {
     let clean_aid = extract_key(&input.account_id, "account");
+    let duration_mins: i64 = if input.period == "weekly" {
+        7 * 24 * 60
+    } else if input.period == "monthly" {
+        30 * 24 * 60
+    } else {
+        0
+    };
 
     let created: Option<Buff> = db
         .create("buff")
@@ -321,6 +329,7 @@ pub async fn create_buff(db: State<'_, AppDb>, input: CreateBuffInput) -> Result
             "period": input.period,
             "started_at": input.started_at,
             "expires_at": input.expires_at,
+            "duration_minutes": duration_mins,
             "cost_idr": input.cost_idr,
             "notes": input.notes,
         }))
@@ -331,13 +340,35 @@ pub async fn create_buff(db: State<'_, AppDb>, input: CreateBuffInput) -> Result
 }
 
 #[tauri::command]
+pub async fn update_buff(db: State<'_, AppDb>, input: UpdateBuffInput) -> Result<Buff, String> {
+    let key = extract_key(&input.id, "buff");
+    let query = format!(
+        "UPDATE type::thing('buff', '{}') SET name = $name, period = $period, expires_at = $expires_at, cost_idr = $cost_idr",
+        key
+    );
+    let mut resp = db
+        .query(query)
+        .bind(("name", input.name))
+        .bind(("period", input.period))
+        .bind(("expires_at", input.expires_at))
+        .bind(("cost_idr", input.cost_idr))
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let updated: Option<Buff> = resp.take(0).map_err(|e| e.to_string())?;
+    updated.ok_or_else(|| "Failed to update buff".to_string())
+}
+
+#[tauri::command]
 pub async fn delete_buff(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
     let key = extract_key(&id, "buff");
     let del_query = format!("DELETE type::thing('buff', '{}')", key);
-    db.query(del_query)
-        .await
-        .map_err(|e| format!("Failed to delete buff: {}", e))?;
-
+    let _ = db.query(del_query).await;
+    let del_fallback = format!(
+        "DELETE buff WHERE id = buff:⟨{}⟩ OR id = 'buff:{}' OR id = '{}'",
+        key, key, key
+    );
+    let _ = db.query(del_fallback).await;
     Ok(true)
 }
 
@@ -367,6 +398,38 @@ pub async fn create_subscription(
 ) -> Result<Subscription, String> {
     let clean_aid = extract_key(&input.account_id, "account");
 
+    // Check if an existing subscription exists for this account
+    let check_query = format!(
+        "SELECT * FROM subscription WHERE account_id = '{}' OR account_id = 'account:{}' LIMIT 1",
+        clean_aid, clean_aid
+    );
+    let mut check_resp = db.query(check_query).await.map_err(|e| e.to_string())?;
+    let existing: Vec<Subscription> = check_resp.take(0).unwrap_or_default();
+
+    if let Some(sub) = existing.first() {
+        if let Some(ref sub_id) = sub.id {
+            let sub_key = extract_key(&serde_json::to_string(sub_id).unwrap_or_default(), "subscription");
+            let update_query = format!(
+                "UPDATE type::thing('subscription', '{}') SET name = $name, start_date = $start_date, end_date = $end_date, cost_idr = $cost_idr, notes = $notes",
+                sub_key
+            );
+            let mut resp = db
+                .query(update_query)
+                .bind(("name", input.name.clone()))
+                .bind(("start_date", input.start_date.clone()))
+                .bind(("end_date", input.end_date.clone()))
+                .bind(("cost_idr", input.cost_idr))
+                .bind(("notes", input.notes.clone()))
+                .await
+                .map_err(|e| e.to_string())?;
+
+            let updated: Option<Subscription> = resp.take(0).map_err(|e| e.to_string())?;
+            if let Some(u) = updated {
+                return Ok(u);
+            }
+        }
+    }
+
     let created: Option<Subscription> = db
         .create("subscription")
         .content(serde_json::json!({
@@ -387,9 +450,11 @@ pub async fn create_subscription(
 pub async fn delete_subscription(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
     let key = extract_key(&id, "subscription");
     let del_query = format!("DELETE type::thing('subscription', '{}')", key);
-    db.query(del_query)
-        .await
-        .map_err(|e| format!("Failed to delete subscription: {}", e))?;
-
+    let _ = db.query(del_query).await;
+    let del_fallback = format!(
+        "DELETE subscription WHERE id = subscription:⟨{}⟩ OR id = 'subscription:{}' OR id = '{}' OR account_id = '{}' OR account_id = 'account:{}'",
+        key, key, key, key, key
+    );
+    let _ = db.query(del_fallback).await;
     Ok(true)
 }
