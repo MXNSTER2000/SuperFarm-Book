@@ -28,6 +28,7 @@ async fn test_all_features_comprehensive() {
         .content(serde_json::json!({
             "name": "Bot-Omega",
             "notes": "Alpha grinding unit",
+            "category": "stock",
             "active": true,
             "created_at": chrono::Utc::now().to_rfc3339(),
             "updated_at": chrono::Utc::now().to_rfc3339(),
@@ -36,9 +37,26 @@ async fn test_all_features_comprehensive() {
         .unwrap();
 
     let acc = created_acc.expect("Account creation failed");
+    assert_eq!(acc.category.as_deref(), Some("stock"), "Initial account category should be stock");
     let acc_id_val = acc.id.clone().expect("Account missing id");
     let acc_key = extract_key(&serde_json::to_string(&acc_id_val).unwrap(), "account");
-    println!("1. Account created successfully with key: {}", acc_key);
+    println!("1. Account created successfully with key: {} and category: stock", acc_key);
+
+    // Update account category from stock -> active -> banned
+    let mut up_cat_resp = db
+        .query(format!("UPDATE type::thing('account', '{}') SET category = 'active'", acc_key))
+        .await
+        .unwrap();
+    let updated_acc_active: Option<models::Account> = up_cat_resp.take(0).unwrap();
+    assert_eq!(updated_acc_active.unwrap().category.as_deref(), Some("active"));
+
+    let mut up_cat_banned_resp = db
+        .query(format!("UPDATE type::thing('account', '{}') SET category = 'banned'", acc_key))
+        .await
+        .unwrap();
+    let updated_acc_banned: Option<models::Account> = up_cat_banned_resp.take(0).unwrap();
+    assert_eq!(updated_acc_banned.unwrap().category.as_deref(), Some("banned"));
+    println!("1b. Account category updates (stock -> active -> banned) verified successfully.");
 
     let accounts: Vec<models::Account> = db.select("account").await.unwrap();
     assert!(!accounts.is_empty(), "Accounts list should not be empty");

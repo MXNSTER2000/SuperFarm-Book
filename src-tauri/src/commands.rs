@@ -4,7 +4,7 @@ use crate::db::AppDb;
 use crate::models::{
     Account, BitFarmSummary, Buff, CreateAccountInput, CreateBuffInput, CreateExpenseInput,
     CreateIncomeInput, CreateSubscriptionInput, Expense, Income, Settings, Subscription,
-    UpdateBuffInput, UpdateExpenseInput, UpdateIncomeInput,
+    UpdateAccountCategoryInput, UpdateBuffInput, UpdateExpenseInput, UpdateIncomeInput,
 };
 
 fn extract_key(raw: &str, table: &str) -> String {
@@ -133,12 +133,14 @@ pub async fn create_account(
     let now = Utc::now().to_rfc3339();
     let existing: Vec<Account> = db.select("account").await.unwrap_or_default();
     let is_first = existing.is_empty();
+    let category = input.category.unwrap_or_else(|| "active".to_string());
 
     let created: Option<Account> = db
         .create("account")
         .content(serde_json::json!({
             "name": input.name,
             "notes": input.notes,
+            "category": category,
             "active": is_first,
             "created_at": now,
             "updated_at": now,
@@ -147,6 +149,30 @@ pub async fn create_account(
         .map_err(|e| format!("Failed to create account: {}", e))?;
 
     created.ok_or_else(|| "Failed to retrieve created account".to_string())
+}
+
+#[tauri::command]
+pub async fn update_account_category(
+    db: State<'_, AppDb>,
+    input: UpdateAccountCategoryInput,
+) -> Result<Account, String> {
+    let key = extract_key(&input.id, "account");
+    let now = Utc::now().to_rfc3339();
+    let query = "UPDATE type::thing('account', $id) MERGE {
+        category: $category,
+        updated_at: $updated_at
+    } RETURN AFTER";
+
+    let mut response = db
+        .query(query)
+        .bind(("id", key))
+        .bind(("category", input.category))
+        .bind(("updated_at", now))
+        .await
+        .map_err(|e| format!("Failed to update account category: {}", e))?;
+
+    let updated: Option<Account> = response.take(0).map_err(|e| e.to_string())?;
+    updated.ok_or_else(|| "Failed to retrieve updated account".to_string())
 }
 
 #[tauri::command]

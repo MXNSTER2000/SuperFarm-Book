@@ -11,6 +11,7 @@
   import { toIdString, getFormattedHeaderDate } from "$lib/formatters.js";
   import type {
     Account,
+    AccountCategory,
     Income,
     Expense,
     Buff,
@@ -362,17 +363,27 @@
     });
   }
 
-  async function handleCreateAccount(data: { name: string; notes?: string }) {
+  async function handleCreateAccount(data: { name: string; notes?: string; category?: AccountCategory }) {
     if (!data.name) return;
     try {
       await api.createAccount({
         name: data.name,
         notes: data.notes || null,
+        category: data.category || "active",
       });
       addEntryDialogOpen = false;
       await loadData();
     } catch (err) {
       showAlert("Error Creating Account", String(err));
+    }
+  }
+
+  async function handleUpdateAccountCategory(id: any, category: AccountCategory) {
+    try {
+      await api.updateAccountCategory(id, category);
+      await loadData();
+    } catch (err) {
+      showAlert("Error Updating Account Category", String(err));
     }
   }
 
@@ -599,6 +610,7 @@
               buffs={buffsList}
               subscriptions={subsList}
               onManageAccount={(acc) => (managingAccount = acc)}
+              onUpdateCategory={handleUpdateAccountCategory}
               onDeleteAccount={handleDeleteAccount}
             />
           </Tabs.Content>
@@ -648,6 +660,7 @@
       buffs={managingAccountBuffs}
       subscription={managingAccountSub}
       onClose={() => (managingAccount = null)}
+      onUpdateCategory={handleUpdateAccountCategory}
       onCreateBuff={handleCreateBuff}
       onUpdateBuff={handleUpdateBuff}
       onDeleteBuff={handleDeleteBuff}

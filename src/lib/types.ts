@@ -2,12 +2,26 @@
  * Domain Models & TypeScript Interfaces for Super Farm
  */
 
+export type AccountCategory = "active" | "banned" | "stock";
+
 export interface Account {
   id: any;
   name: string;
   notes?: string;
+  category?: AccountCategory;
   active: boolean;
   created_at: string;
+}
+
+export interface CreateAccountInput {
+  name: string;
+  notes?: string | null;
+  category?: AccountCategory;
+}
+
+export interface UpdateAccountCategoryInput {
+  id: any;
+  category: AccountCategory;
 }
 
 export interface Income {

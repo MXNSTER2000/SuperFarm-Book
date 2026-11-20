@@ -35,6 +35,10 @@ async fn init_schema(db: &AppDb) -> Result<(), surrealdb::Error> {
     let _ = db.query("REMOVE FIELD duration_minutes ON TABLE buff;").await;
     let _ = db.query("REMOVE FIELD IF EXISTS duration_minutes ON TABLE buff;").await;
 
+    // Define category field on account and migrate existing records
+    let _ = db.query("DEFINE FIELD IF NOT EXISTS category ON TABLE account TYPE option<string>;").await;
+    let _ = db.query("UPDATE account SET category = 'active' WHERE category IS NONE OR category = NULL;").await;
+
     let schema_query = r#"
         DEFINE TABLE IF NOT EXISTS settings SCHEMAFULL;
         DEFINE FIELD IF NOT EXISTS farm_name ON TABLE settings TYPE string;
@@ -43,6 +47,7 @@ async fn init_schema(db: &AppDb) -> Result<(), surrealdb::Error> {
         DEFINE TABLE IF NOT EXISTS account SCHEMAFULL;
         DEFINE FIELD IF NOT EXISTS name ON TABLE account TYPE string;
         DEFINE FIELD IF NOT EXISTS notes ON TABLE account TYPE option<string>;
+        DEFINE FIELD IF NOT EXISTS category ON TABLE account TYPE option<string>;
         DEFINE FIELD IF NOT EXISTS active ON TABLE account TYPE bool;
         DEFINE FIELD IF NOT EXISTS created_at ON TABLE account TYPE string;
         DEFINE FIELD IF NOT EXISTS updated_at ON TABLE account TYPE string;
@@ -106,6 +111,7 @@ async fn seed_default_data(db: &AppDb) -> Result<(), surrealdb::Error> {
             .content(serde_json::json!({
                 "name": "Bot-01 (Main)",
                 "notes": "Primary bit farmer",
+                "category": "active",
                 "active": true,
                 "created_at": now,
                 "updated_at": now,

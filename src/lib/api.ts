@@ -2,7 +2,7 @@
  * Typed Tauri Backend API Bridge for Super Farm
  */
 import { invoke } from "@tauri-apps/api/core";
-import type { Account, Income, Expense, Buff, Subscription, BitFarmSummary, UpdateIncomeInput, UpdateExpenseInput } from "./types.js";
+import type { Account, AccountCategory, Income, Expense, Buff, Subscription, BitFarmSummary, UpdateIncomeInput, UpdateExpenseInput } from "./types.js";
 import { toIdString } from "./formatters.js";
 
 export const api = {
@@ -11,8 +11,13 @@ export const api = {
 
   // Accounts
   getAccounts: (): Promise<Account[]> => invoke("get_accounts"),
-  createAccount: (input: { name: string; notes?: string | null }): Promise<Account> =>
-    invoke("create_account", { input }),
+  createAccount: (input: {
+    name: string;
+    notes?: string | null;
+    category?: AccountCategory;
+  }): Promise<Account> => invoke("create_account", { input }),
+  updateAccountCategory: (id: any, category: AccountCategory): Promise<Account> =>
+    invoke("update_account_category", { input: { id: toIdString(id), category } }),
   deleteAccount: (id: any): Promise<boolean> =>
     invoke("delete_account", { id: toIdString(id) }),
   setActiveAccount: (id: any): Promise<boolean> =>

@@ -6,15 +6,28 @@ pub struct Account {
     pub id: Option<RecordId>,
     pub name: String,
     pub notes: Option<String>,
+    #[serde(default = "default_category")]
+    pub category: Option<String>,
     pub active: bool,
     pub created_at: String,
     pub updated_at: String,
+}
+
+fn default_category() -> Option<String> {
+    Some("active".to_string())
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateAccountInput {
     pub name: String,
     pub notes: Option<String>,
+    pub category: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateAccountCategoryInput {
+    pub id: String,
+    pub category: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

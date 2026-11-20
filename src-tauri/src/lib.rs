@@ -28,6 +28,7 @@ pub fn run() {
             commands::get_summary,
             commands::get_accounts,
             commands::create_account,
+            commands::update_account_category,
             commands::set_active_account,
             commands::delete_account,
             commands::get_income_list,

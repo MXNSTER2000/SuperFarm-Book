@@ -27,7 +27,7 @@
     getTodayDateStr,
     toIdString,
   } from "$lib/formatters.js";
-  import type { Account, Buff, Subscription } from "$lib/types.js";
+  import type { Account, AccountCategory, Buff, Subscription } from "$lib/types.js";
 
   let {
     open = $bindable(false),
@@ -35,6 +35,7 @@
     buffs = [],
     subscription = undefined,
     onClose = () => {},
+    onUpdateCategory = () => {},
     onCreateBuff = () => {},
     onUpdateBuff = () => {},
     onDeleteBuff = () => {},
@@ -46,6 +47,7 @@
     buffs: Buff[];
     subscription?: Subscription;
     onClose: () => void;
+    onUpdateCategory?: (id: any, category: AccountCategory) => void;
     onCreateBuff: (buffInput: {
       name: string;
       period: string;
@@ -170,13 +172,33 @@
 <Dialog.Root bind:open onOpenChange={(val) => { if (!val) onClose(); }}>
   <Dialog.Content class="sm:max-w-lg bg-card border-border max-h-[90vh] overflow-y-auto">
     <Dialog.Header>
-      <div class="flex items-center gap-2">
-        <Dialog.Title class="text-base font-bold text-foreground">
-          Settings: <span class="text-primary">{account.name}</span>
-        </Dialog.Title>
-        {#if account.active}
-          <span class="w-2 h-2 rounded-full bg-primary" title="Active"></span>
-        {/if}
+      <div class="flex items-center justify-between pr-6">
+        <div class="flex items-center gap-2">
+          <Dialog.Title class="text-base font-bold text-foreground">
+            Settings: <span class="text-primary">{account.name}</span>
+          </Dialog.Title>
+          {#if account.active}
+            <span class="w-2 h-2 rounded-full bg-primary" title="Active"></span>
+          {/if}
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-xs text-muted-foreground font-medium">Category:</span>
+          <select
+            value={account.category || "active"}
+            onchange={(e) => onUpdateCategory(account.id, e.currentTarget.value as AccountCategory)}
+            class={`text-xs font-semibold px-2 py-0.5 rounded-md border cursor-pointer focus:outline-none transition-colors ${
+              (account.category || "active") === "active"
+                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                : (account.category || "active") === "banned"
+                  ? "bg-destructive/10 text-destructive border-destructive/20"
+                  : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+            }`}
+          >
+            <option value="active" class="bg-popover text-popover-foreground">Active</option>
+            <option value="stock" class="bg-popover text-popover-foreground">Stock</option>
+            <option value="banned" class="bg-popover text-popover-foreground">Banned</option>
+          </select>
+        </div>
       </div>
       <Dialog.Description class="text-xs text-muted-foreground">
         Configure active buffs and bot license subscription for this account.
