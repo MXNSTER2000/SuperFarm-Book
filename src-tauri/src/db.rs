@@ -47,7 +47,7 @@ async fn init_schema(db: &AppDb) -> Result<(), surrealdb::Error> {
         DEFINE FIELD IF NOT EXISTS date ON TABLE income TYPE string;
         DEFINE FIELD IF NOT EXISTS session_label ON TABLE income TYPE option<string>;
         DEFINE FIELD IF NOT EXISTS bits ON TABLE income TYPE number;
-        DEFINE FIELD IF NOT EXISTS rate_per_million ON TABLE income TYPE number;
+        DEFINE FIELD OVERWRITE rate_per_million ON TABLE income TYPE option<number>;
         DEFINE FIELD IF NOT EXISTS notes ON TABLE income TYPE option<string>;
         DEFINE FIELD IF NOT EXISTS created_at ON TABLE income TYPE string;
 

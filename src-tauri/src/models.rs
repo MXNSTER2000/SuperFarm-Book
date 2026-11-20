@@ -23,7 +23,7 @@ pub struct Income {
     pub date: String,                      // YYYY-MM-DD
     pub session_label: Option<String>,     // e.g. "Morning grind"
     pub bits: f64,                         // Absolute count (e.g. 50,000,000)
-    pub rate_per_million: f64,             // e.g. 15,000 IDR per 1M
+    pub rate_per_million: Option<f64>,     // Optional: e.g. 15,000 IDR per 1M (if sold)
     pub notes: Option<String>,
     pub created_at: String,
 }
@@ -33,7 +33,7 @@ pub struct CreateIncomeInput {
     pub date: String,
     pub session_label: Option<String>,
     pub bits: f64,
-    pub rate_per_million: f64,
+    pub rate_per_million: Option<f64>,     // Optional: e.g. 15,000 IDR per 1M (if sold)
     pub notes: Option<String>,
 }
 

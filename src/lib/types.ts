@@ -15,7 +15,7 @@ export interface Income {
   date: string;
   session_label?: string;
   bits: number;
-  rate_per_million: number;
+  rate_per_million?: number | null;
   notes?: string;
   created_at: string;
 }

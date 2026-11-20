@@ -53,10 +53,18 @@
               {formatBits(inc.bits)}
             </Table.Cell>
             <Table.Cell class="text-right font-mono text-xs text-muted-foreground">
-              {formatIdr(inc.rate_per_million)}
+              {#if inc.rate_per_million && inc.rate_per_million > 0}
+                {formatIdr(inc.rate_per_million)}
+              {:else}
+                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-muted text-muted-foreground border border-border">Unsold</span>
+              {/if}
             </Table.Cell>
             <Table.Cell class="text-right font-mono font-bold text-xs text-foreground">
-              {formatIdr((inc.bits / 1_000_000) * inc.rate_per_million)}
+              {#if inc.rate_per_million && inc.rate_per_million > 0}
+                {formatIdr((inc.bits / 1_000_000) * inc.rate_per_million)}
+              {:else}
+                <span class="text-muted-foreground text-xs italic font-normal">—</span>
+              {/if}
             </Table.Cell>
             <Table.Cell class="text-right">
               <Button

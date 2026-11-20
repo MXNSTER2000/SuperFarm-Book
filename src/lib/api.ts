@@ -24,7 +24,7 @@ export const api = {
     date: string;
     session_label?: string | null;
     bits: number;
-    rate_per_million: number;
+    rate_per_million?: number | null;
     notes?: string | null;
   }): Promise<Income> => invoke("create_income", { input }),
   deleteIncome: (id: any): Promise<boolean> =>

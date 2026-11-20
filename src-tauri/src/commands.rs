@@ -64,7 +64,9 @@ pub async fn get_summary(db: State<'_, AppDb>) -> Result<BitFarmSummary, String>
     let mut total_income_idr = 0.0;
     for inc in income_list {
         total_bits += inc.bits;
-        total_income_idr += (inc.bits / 1_000_000.0) * inc.rate_per_million;
+        if let Some(rate) = inc.rate_per_million {
+            total_income_idr += (inc.bits / 1_000_000.0) * rate;
+        }
     }
 
     let mut total_expenses_idr = 0.0;
@@ -217,12 +219,16 @@ pub async fn create_income(
         .await
         .map_err(|e| format!("Failed to log income: {}", e))?;
 
-    // Update last_used_rate in settings
-    let update_rate_query = format!(
-        "UPDATE settings SET last_used_rate = {}",
-        input.rate_per_million
-    );
-    let _ = db.query(update_rate_query).await;
+    // Update last_used_rate in settings if provided
+    if let Some(rate) = input.rate_per_million {
+        if rate > 0.0 {
+            let update_rate_query = format!(
+                "UPDATE settings SET last_used_rate = {}",
+                rate
+            );
+            let _ = db.query(update_rate_query).await;
+        }
+    }
 
     created.ok_or_else(|| "Failed to retrieve logged income".to_string())
 }

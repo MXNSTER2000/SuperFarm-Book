@@ -212,18 +212,18 @@
   // ==========================================
   async function handleCreateIncome(data: {
     bitsM: number;
-    rate: number;
+    rate?: number | null;
     date: string;
     session?: string;
     notes?: string;
   }) {
-    if (data.bitsM <= 0 || data.rate <= 0) return;
+    if (data.bitsM <= 0) return;
     try {
       await api.createIncome({
         date: data.date,
         session_label: data.session || null,
         bits: data.bitsM * 1_000_000,
-        rate_per_million: Number(data.rate),
+        rate_per_million: data.rate && data.rate > 0 ? Number(data.rate) : null,
         notes: data.notes || null,
       });
       addEntryDialogOpen = false;

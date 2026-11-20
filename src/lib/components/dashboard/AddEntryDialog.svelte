@@ -24,7 +24,7 @@
     lastUsedRate?: number;
     onCreateIncome: (data: {
       bitsM: number;
-      rate: number;
+      rate?: number | null;
       date: string;
       session?: string;
       notes?: string;
@@ -39,12 +39,14 @@
   } = $props();
 
   // Income form state
-  let quickBitsM = $state(50);
-  let quickRate = $state(15000);
+  let quickBitsM = $state<number>(50);
+  let quickRate = $state<number | null>(null);
   let quickIncomeSession = $state("");
   let quickIncomeDate = $state(getTodayDateStr());
   let quickIncomeNotes = $state("");
-  let derivedIncomeIdr = $derived(quickBitsM * quickRate);
+  let derivedIncomeIdr = $derived(
+    quickRate && quickRate > 0 ? quickBitsM * quickRate : null
+  );
 
   // Expense form state
   let quickExpenseLabel = $state("");
@@ -56,16 +58,19 @@
   let newAccountName = $state("");
   let newAccountNotes = $state("");
 
+  // We allow quickRate to remain null/empty if bits are not yet sold
+  let rateInitialized = $state(false);
   $effect(() => {
-    if (lastUsedRate && lastUsedRate > 0) {
-      quickRate = lastUsedRate;
+    if (!rateInitialized && lastUsedRate && lastUsedRate > 0) {
+      // Keep empty by default as requested, or user can type it
+      rateInitialized = true;
     }
   });
 
   function submitIncome() {
     onCreateIncome({
       bitsM: quickBitsM,
-      rate: quickRate,
+      rate: quickRate && Number(quickRate) > 0 ? Number(quickRate) : null,
       date: quickIncomeDate,
       session: quickIncomeSession,
       notes: quickIncomeNotes,
@@ -126,14 +131,28 @@
             <Input id="modal-bits" type="number" step="any" bind:value={quickBitsM} class="font-mono" />
           </div>
           <div class="space-y-1">
-            <Label for="modal-rate">Rate / 1M (IDR)</Label>
-            <Input id="modal-rate" type="number" step="100" bind:value={quickRate} class="font-mono" />
+            <Label for="modal-rate">Rate / 1M (IDR) <span class="text-muted-foreground font-normal text-[11px]">(Optional)</span></Label>
+            <Input
+              id="modal-rate"
+              type="number"
+              step="100"
+              placeholder={lastUsedRate ? `e.g. ${lastUsedRate} (optional)` : "Optional"}
+              bind:value={quickRate}
+              class="font-mono"
+            />
           </div>
         </div>
 
         <div class="p-2.5 rounded-lg bg-muted border border-border flex items-center justify-between">
           <span class="text-xs font-medium text-muted-foreground uppercase">Estimated Value:</span>
-          <span class="text-sm font-bold font-mono text-primary">{formatIdr(derivedIncomeIdr)}</span>
+          {#if derivedIncomeIdr !== null}
+            <span class="text-sm font-bold font-mono text-primary">{formatIdr(derivedIncomeIdr)}</span>
+          {:else}
+            <div class="flex items-center gap-2 font-mono">
+              <span class="text-xs font-semibold text-muted-foreground">Rp 0</span>
+              <span class="text-[10px] font-semibold text-muted-foreground bg-card px-1.5 py-0.5 rounded border border-border">Unsold</span>
+            </div>
+          {/if}
         </div>
 
         <div class="grid grid-cols-2 gap-3">

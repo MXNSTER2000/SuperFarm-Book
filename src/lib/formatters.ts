@@ -6,7 +6,10 @@
  * Formats a number to Indonesian Rupiah currency string.
  * Example: 1500000 -> "Rp 1.500.000"
  */
-export function formatIdr(amount: number): string {
+export function formatIdr(amount?: number | null): string {
+  if (amount === undefined || amount === null || isNaN(amount)) {
+    return "Rp 0";
+  }
   return new Intl.NumberFormat("id-ID", {
     style: "currency",
     currency: "IDR",
