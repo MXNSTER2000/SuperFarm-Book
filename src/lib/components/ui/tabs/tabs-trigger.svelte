@@ -13,9 +13,9 @@
 	bind:ref
 	data-slot="tabs-trigger"
 	class={cn(
-		"inline-flex items-center justify-center whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
+		"group/tab inline-flex items-center justify-center whitespace-nowrap rounded-md px-3 py-1 text-xs font-medium ring-offset-background transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
 		"text-muted-foreground hover:text-foreground cursor-pointer select-none",
-		"data-active:bg-background data-active:text-foreground data-active:shadow-sm data-active:font-semibold",
+		"data-[state=active]:bg-background data-[state=active]:text-foreground data-[state=active]:shadow-xs data-[state=active]:font-semibold",
 		className
 	)}
 	{...restProps}

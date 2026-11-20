@@ -9,6 +9,7 @@
   import { Badge } from "$lib/components/ui/badge";
   import { Input } from "$lib/components/ui/input";
   import { Label } from "$lib/components/ui/label";
+  import { DatePicker } from "$lib/components/ui/date-picker/index.js";
   import { PlusIcon as Plus, PencilSimpleIcon as Pencil } from "phosphor-svelte";
   import CategoryDropdown from "./CategoryDropdown.svelte";
   import { formatIdr, getTodayDateStr } from "$lib/formatters.js";
@@ -248,7 +249,7 @@
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1">
             <Label for="modal-date">Date</Label>
-            <Input id="modal-date" type="date" bind:value={quickIncomeDate} />
+            <DatePicker id="modal-date" bind:value={quickIncomeDate} />
           </div>
           <div class="space-y-1">
             <Label for="modal-session">Session / Client</Label>
@@ -290,7 +291,7 @@
           </div>
           <div class="space-y-1">
             <Label for="modal-exp-date">Date</Label>
-            <Input id="modal-exp-date" type="date" bind:value={quickExpenseDate} />
+            <DatePicker id="modal-exp-date" bind:value={quickExpenseDate} />
           </div>
         </div>
 

@@ -35,9 +35,13 @@
   import * as Tabs from "$lib/components/ui/tabs";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
+  import { Badge } from "$lib/components/ui/badge";
   import {
     MagnifyingGlassIcon as Search,
     PlusIcon as Plus,
+    CoinsIcon as Coins,
+    ReceiptIcon as Receipt,
+    RobotIcon as Bot,
   } from "phosphor-svelte";
 
   // ==========================================
@@ -566,16 +570,25 @@
           >
             <!-- Segmented Tabs -->
             <Tabs.List
-              class="h-9 p-1 bg-muted/60 border border-border rounded-lg inline-flex"
+              class="h-9 p-1 bg-muted/60 border border-border rounded-lg inline-flex items-center gap-1"
             >
-              <Tabs.Trigger value="income" class="text-xs px-3.5 py-1">
-                Income
+              <Tabs.Trigger value="income" class="text-xs px-3 py-1 gap-1.5 flex items-center">
+                <Coins class="w-3.5 h-3.5" />
+                <span>Income</span>
               </Tabs.Trigger>
-              <Tabs.Trigger value="expenses" class="text-xs px-3.5 py-1">
-                Expenses
+              <Tabs.Trigger value="expenses" class="text-xs px-3 py-1 gap-1.5 flex items-center">
+                <Receipt class="w-3.5 h-3.5" />
+                <span>Expenses</span>
               </Tabs.Trigger>
-              <Tabs.Trigger value="accounts" class="text-xs px-3.5 py-1">
-                Accounts ({accounts.length})
+              <Tabs.Trigger value="accounts" class="text-xs px-3 py-1 gap-1.5 flex items-center">
+                <Bot class="w-3.5 h-3.5" />
+                <span>Accounts</span>
+                <Badge
+                  variant="secondary"
+                  class="ml-0.5 h-4 px-1.5 text-[10px] font-semibold rounded"
+                >
+                  {accounts.length}
+                </Badge>
               </Tabs.Trigger>
             </Tabs.List>
 

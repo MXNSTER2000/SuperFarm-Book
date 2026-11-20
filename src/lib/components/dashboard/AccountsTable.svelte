@@ -5,6 +5,7 @@
    * Uses semantic tokens from app.css for consistent, high-contrast readability.
    */
   import * as Table from "$lib/components/ui/table";
+  import * as Select from "$lib/components/ui/select/index.js";
   import { Button } from "$lib/components/ui/button";
   import { Badge } from "$lib/components/ui/badge";
   import { RobotIcon as Bot, TrashIcon as Trash2 } from "phosphor-svelte";
@@ -83,73 +84,51 @@
     <p class="text-sm">No accounts found. Click "+ Add Entry" to add one.</p>
   </div>
 {:else}
-  <!-- Category Filter Pills Bar (shadcn-svelte Button and Badge) -->
+  <!-- Category Filter Dropdown (Clean, Minimalist Dropdown) -->
   <div
-    class="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center gap-1.5 overflow-x-auto text-xs"
+    class="px-4 py-2 bg-muted/15 border-b border-border flex items-center justify-between gap-3 text-xs"
   >
-    <span
-      class="text-muted-foreground font-medium text-[11px] uppercase tracking-wider mr-1"
-      >Filter:</span
-    >
-    <Button
-      size="xs"
-      variant={selectedCategoryFilter === "all" ? "default" : "outline"}
-      class="cursor-pointer gap-1"
-      onclick={() => (selectedCategoryFilter = "all")}
-    >
-      <span>All</span>
-      <Badge variant="secondary" class="h-4 px-1 text-[10px] font-mono leading-none">
-        {accounts.length}
-      </Badge>
-    </Button>
-    <Button
-      size="xs"
-      variant={selectedCategoryFilter === "active" ? "default" : "outline"}
-      class={`cursor-pointer gap-1 ${
-        selectedCategoryFilter === "active"
-          ? "bg-emerald-600 hover:bg-emerald-700 text-white border-transparent"
-          : "hover:bg-emerald-500/10 hover:text-emerald-600 hover:border-emerald-500/30"
-      }`}
-      onclick={() => (selectedCategoryFilter = "active")}
-    >
-      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-      <span>Active</span>
-      <Badge variant="secondary" class="h-4 px-1 text-[10px] font-mono leading-none">
-        {activeCount}
-      </Badge>
-    </Button>
-    <Button
-      size="xs"
-      variant={selectedCategoryFilter === "stock" ? "default" : "outline"}
-      class={`cursor-pointer gap-1 ${
-        selectedCategoryFilter === "stock"
-          ? "bg-amber-600 hover:bg-amber-700 text-white border-transparent"
-          : "hover:bg-amber-500/10 hover:text-amber-600 hover:border-amber-500/30"
-      }`}
-      onclick={() => (selectedCategoryFilter = "stock")}
-    >
-      <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
-      <span>Stock</span>
-      <Badge variant="secondary" class="h-4 px-1 text-[10px] font-mono leading-none">
-        {stockCount}
-      </Badge>
-    </Button>
-    <Button
-      size="xs"
-      variant={selectedCategoryFilter === "banned" ? "destructive" : "outline"}
-      class={`cursor-pointer gap-1 ${
-        selectedCategoryFilter === "banned"
-          ? ""
-          : "hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30"
-      }`}
-      onclick={() => (selectedCategoryFilter = "banned")}
-    >
-      <span class="w-1.5 h-1.5 rounded-full bg-destructive"></span>
-      <span>Banned</span>
-      <Badge variant="secondary" class="h-4 px-1 text-[10px] font-mono leading-none">
-        {bannedCount}
-      </Badge>
-    </Button>
+    <div class="flex items-center gap-2">
+      <Select.Root
+        value={selectedCategoryFilter}
+        onValueChange={(val: string) => {
+          if (val) selectedCategoryFilter = val as "all" | AccountCategory;
+        }}
+      >
+        <Select.Trigger class="h-7.5 w-48 bg-background border-border text-xs px-2.5 rounded-lg">
+          <div class="flex items-center gap-1.5 truncate">
+            <span class="text-muted-foreground text-xs font-normal">Filter:</span>
+            <span class="font-semibold text-foreground text-xs">
+              {selectedCategoryFilter === "all"
+                ? `All Accounts (${accounts.length})`
+                : selectedCategoryFilter === "active"
+                  ? `Active (${activeCount})`
+                  : selectedCategoryFilter === "stock"
+                    ? `Stock (${stockCount})`
+                    : `Banned (${bannedCount})`}
+            </span>
+          </div>
+        </Select.Trigger>
+        <Select.Content class="w-48">
+          <Select.Item value="all" label="All Accounts" class="text-xs">
+            All Accounts ({accounts.length})
+          </Select.Item>
+          <Select.Item value="active" label="Active" class="text-xs">
+            Active ({activeCount})
+          </Select.Item>
+          <Select.Item value="stock" label="Stock" class="text-xs">
+            Stock ({stockCount})
+          </Select.Item>
+          <Select.Item value="banned" label="Banned" class="text-xs">
+            Banned ({bannedCount})
+          </Select.Item>
+        </Select.Content>
+      </Select.Root>
+    </div>
+
+    <div class="text-[11px] text-muted-foreground font-medium">
+      Showing {displayedAccounts.length} of {accounts.length} bots
+    </div>
   </div>
 
   <div class="overflow-x-auto">

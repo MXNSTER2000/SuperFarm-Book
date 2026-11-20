@@ -11,6 +11,7 @@
   import { Input } from "$lib/components/ui/input";
   import { Label } from "$lib/components/ui/label";
   import { Badge } from "$lib/components/ui/badge";
+  import { DatePicker } from "$lib/components/ui/date-picker/index.js";
   import CategoryDropdown from "./CategoryDropdown.svelte";
   import {
     SparkleIcon as Sparkles,
@@ -317,9 +318,8 @@
               <Label for="modal-buff-custom-exp" class="text-xs"
                 >Expires On</Label
               >
-              <Input
+              <DatePicker
                 id="modal-buff-custom-exp"
-                type="date"
                 bind:value={buffCustomExpiry}
                 class="h-8.5 text-xs bg-background"
               />
@@ -483,9 +483,8 @@
           <div class="grid grid-cols-2 gap-3">
             <div class="space-y-1">
               <Label for="modal-sub-start" class="text-xs">Start Date</Label>
-              <Input
+              <DatePicker
                 id="modal-sub-start"
-                type="date"
                 bind:value={subStartDate}
                 class="h-8.5 text-xs bg-background"
               />
@@ -493,9 +492,8 @@
 
             <div class="space-y-1">
               <Label for="modal-sub-end" class="text-xs">End Date</Label>
-              <Input
+              <DatePicker
                 id="modal-sub-end"
-                type="date"
                 bind:value={subEndDate}
                 class="h-8.5 text-xs bg-background"
               />
