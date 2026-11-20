@@ -6,10 +6,12 @@
    */
   import * as Dialog from "$lib/components/ui/dialog";
   import * as Tabs from "$lib/components/ui/tabs";
+  import * as Select from "$lib/components/ui/select/index.js";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import { Label } from "$lib/components/ui/label";
   import { Badge } from "$lib/components/ui/badge";
+  import CategoryDropdown from "./CategoryDropdown.svelte";
   import {
     SparkleIcon as Sparkles,
     LightningIcon as Lightning,
@@ -183,21 +185,10 @@
         </div>
         <div class="flex items-center gap-1.5">
           <span class="text-xs text-muted-foreground font-medium">Category:</span>
-          <select
+          <CategoryDropdown
             value={account.category || "active"}
-            onchange={(e) => onUpdateCategory(account.id, e.currentTarget.value as AccountCategory)}
-            class={`text-xs font-semibold px-2 py-0.5 rounded-md border cursor-pointer focus:outline-none transition-colors ${
-              (account.category || "active") === "active"
-                ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                : (account.category || "active") === "banned"
-                  ? "bg-destructive/10 text-destructive border-destructive/20"
-                  : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
-            }`}
-          >
-            <option value="active" class="bg-popover text-popover-foreground">Active</option>
-            <option value="stock" class="bg-popover text-popover-foreground">Stock</option>
-            <option value="banned" class="bg-popover text-popover-foreground">Banned</option>
-          </select>
+            onValueChange={(newCat) => onUpdateCategory(account.id, newCat)}
+          />
         </div>
       </div>
       <Dialog.Description class="text-xs text-muted-foreground">
@@ -249,15 +240,27 @@
           <div class="grid grid-cols-2 gap-3">
             <div class="space-y-1">
               <Label for="modal-buff-period" class="text-xs">Duration</Label>
-              <select
-                id="modal-buff-period"
-                bind:value={buffPeriod}
-                class="w-full bg-background border border-input rounded-md h-8.5 px-2.5 text-xs text-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+              <Select.Root
+                value={buffPeriod}
+                onValueChange={(val: string) => {
+                  if (val) buffPeriod = val;
+                }}
               >
-                <option value="weekly">Weekly (7 Days)</option>
-                <option value="monthly">Monthly (30 Days)</option>
-                <option value="custom">Custom Expiry Date</option>
-              </select>
+                <Select.Trigger class="h-8.5 bg-background">
+                  <span class="text-xs">
+                    {buffPeriod === "weekly"
+                      ? "Weekly (7 Days)"
+                      : buffPeriod === "monthly"
+                        ? "Monthly (30 Days)"
+                        : "Custom Expiry Date"}
+                  </span>
+                </Select.Trigger>
+                <Select.Content>
+                  <Select.Item value="weekly" label="Weekly (7 Days)">Weekly (7 Days)</Select.Item>
+                  <Select.Item value="monthly" label="Monthly (30 Days)">Monthly (30 Days)</Select.Item>
+                  <Select.Item value="custom" label="Custom Expiry Date">Custom Expiry Date</Select.Item>
+                </Select.Content>
+              </Select.Root>
             </div>
 
             <div class="space-y-1">

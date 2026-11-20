@@ -7,6 +7,7 @@
   import * as Table from "$lib/components/ui/table";
   import { Button } from "$lib/components/ui/button";
   import { RobotIcon as Bot, TrashIcon as Trash2 } from "phosphor-svelte";
+  import CategoryDropdown from "./CategoryDropdown.svelte";
   import {
     calculateBuffTimeRemaining,
     calculateDaysLeft,
@@ -176,34 +177,10 @@
 
             <!-- Cell 2: Category Selector / Badge -->
             <Table.Cell>
-              <select
+              <CategoryDropdown
                 value={cat}
-                onchange={(e) =>
-                  onUpdateCategory(
-                    acc.id,
-                    e.currentTarget.value as AccountCategory,
-                  )}
-                class={`text-xs font-medium px-2 py-0.5 rounded-md border cursor-pointer focus:outline-none transition-colors ${
-                  cat === "active"
-                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                    : cat === "banned"
-                      ? "bg-destructive/10 text-destructive border-destructive/20"
-                      : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
-                }`}
-                title="Change Category"
-              >
-                <option
-                  value="active"
-                  class="bg-popover text-popover-foreground">Active</option
-                >
-                <option value="stock" class="bg-popover text-popover-foreground"
-                  >Stock</option
-                >
-                <option
-                  value="banned"
-                  class="bg-popover text-popover-foreground">Banned</option
-                >
-              </select>
+                onValueChange={(newCat) => onUpdateCategory(acc.id, newCat)}
+              />
             </Table.Cell>
 
             <!-- Cell 3: Active Buffs & Remaining (Consistent semantic badges) -->

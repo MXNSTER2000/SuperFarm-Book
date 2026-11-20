@@ -9,6 +9,7 @@
   import { Input } from "$lib/components/ui/input";
   import { Label } from "$lib/components/ui/label";
   import { PlusIcon as Plus, PencilSimpleIcon as Pencil } from "phosphor-svelte";
+  import CategoryDropdown from "./CategoryDropdown.svelte";
   import { formatIdr, getTodayDateStr } from "$lib/formatters.js";
   import type { Income, Expense, AccountCategory } from "$lib/types.js";
 
@@ -317,15 +318,11 @@
 
         <div class="space-y-1">
           <Label for="modal-acc-category">Category</Label>
-          <select
-            id="modal-acc-category"
-            bind:value={newAccountCategory}
-            class="h-8.5 w-full rounded-md border border-input bg-background px-3 py-1 text-xs shadow-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          >
-            <option value="active">Active (Online / Farming)</option>
-            <option value="stock">Stock (Reserve / Mule)</option>
-            <option value="banned">Banned (Restricted)</option>
-          </select>
+          <CategoryDropdown
+            fullWidth
+            value={newAccountCategory}
+            onValueChange={(c) => (newAccountCategory = c)}
+          />
         </div>
 
         <div class="space-y-1">
