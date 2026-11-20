@@ -8,7 +8,7 @@
    */
   import { onMount } from "svelte";
   import { api } from "$lib/api.js";
-  import { toIdString } from "$lib/formatters.js";
+  import { toIdString, getFormattedHeaderDate } from "$lib/formatters.js";
   import type {
     Account,
     Income,
@@ -34,7 +34,10 @@
   import * as Tabs from "$lib/components/ui/tabs";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
-  import { MagnifyingGlassIcon as Search, PlusIcon as Plus } from "phosphor-svelte";
+  import {
+    MagnifyingGlassIcon as Search,
+    PlusIcon as Plus,
+  } from "phosphor-svelte";
 
   // ==========================================
   // Reactive Page State (Svelte 5 Runes)
@@ -64,7 +67,11 @@
     title: "Confirm Action",
     description: "Are you sure you want to proceed?",
     confirmText: "Delete",
-    confirmVariant: "destructive" as "default" | "destructive" | "outline" | "secondary",
+    confirmVariant: "destructive" as
+      | "default"
+      | "destructive"
+      | "outline"
+      | "secondary",
     isAlert: false,
     onConfirm: () => {},
   });
@@ -132,9 +139,12 @@
     incomeList.filter((inc) =>
       searchQuery
         ? (inc.session_label &&
-            inc.session_label.toLowerCase().includes(searchQuery.toLowerCase())) ||
+            inc.session_label
+              .toLowerCase()
+              .includes(searchQuery.toLowerCase())) ||
           inc.date.includes(searchQuery) ||
-          (inc.notes && inc.notes.toLowerCase().includes(searchQuery.toLowerCase()))
+          (inc.notes &&
+            inc.notes.toLowerCase().includes(searchQuery.toLowerCase()))
         : true,
     ),
   );
@@ -144,7 +154,8 @@
       searchQuery
         ? exp.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
           exp.date.includes(searchQuery) ||
-          (exp.notes && exp.notes.toLowerCase().includes(searchQuery.toLowerCase()))
+          (exp.notes &&
+            exp.notes.toLowerCase().includes(searchQuery.toLowerCase()))
         : true,
     ),
   );
@@ -236,7 +247,8 @@
   function handleDeleteIncome(id: any) {
     requestConfirm({
       title: "Delete Income Record",
-      description: "Are you sure you want to delete this bits sales entry? This action cannot be undone.",
+      description:
+        "Are you sure you want to delete this bits sales entry? This action cannot be undone.",
       confirmText: "Delete Record",
       confirmVariant: "destructive",
       onConfirm: async () => {
@@ -274,7 +286,8 @@
   function handleDeleteExpense(id: any) {
     requestConfirm({
       title: "Delete Expense Record",
-      description: "Are you sure you want to delete this expense record? This action cannot be undone.",
+      description:
+        "Are you sure you want to delete this expense record? This action cannot be undone.",
       confirmText: "Delete Expense",
       confirmVariant: "destructive",
       onConfirm: async () => {
@@ -305,7 +318,8 @@
   function handleDeleteAccount(id: any) {
     requestConfirm({
       title: "Delete Bot Account",
-      description: "Deleting this bot account will also permanently remove all of its associated buff timers and subscriptions. Continue?",
+      description:
+        "Deleting this bot account will also permanently remove all of its associated buff timers and subscriptions. Continue?",
       confirmText: "Delete Account",
       confirmVariant: "destructive",
       onConfirm: async () => {
@@ -410,24 +424,36 @@
   });
 </script>
 
-<div class="min-h-screen bg-background text-foreground flex flex-col font-sans select-none">
+<div
+  class="min-h-screen bg-background text-foreground flex flex-col font-sans select-none"
+>
   <!-- 1. TOP WINDOW BAR (Traffic lights, Brand, Game Selector Dropdown on Right) -->
   <TopBar
     {loading}
     bind:selectedGame
     onRefresh={loadData}
-    onAddGame={() => showAlert("Game Integrations", "More games can be added and configured via game settings.")}
+    onAddGame={() =>
+      showAlert(
+        "Game Integrations",
+        "More games can be added and configured via game settings.",
+      )}
   />
 
   <!-- 2. MAIN VIEWPORT -->
-  <main class="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+  <main
+    class="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6"
+  >
     <!-- DASHBOARD OVERVIEW (Screens 1, 2 & 3) -->
     <div class="space-y-6">
       <!-- Page Title & Timezone context -->
       <div>
-        <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Dashboard</h2>
+        <h2
+          class="text-2xl sm:text-3xl font-bold tracking-tight text-foreground"
+        >
+          Dashboard
+        </h2>
         <p class="text-xs sm:text-sm text-muted-foreground">
-          Friday, 20 November 2026 · Asia/Jakarta ({selectedGame.name})
+          {getFormattedHeaderDate()} ({selectedGame.name})
         </p>
       </div>
 
@@ -438,81 +464,87 @@
         expensesCount={expenseList.length}
       />
 
-        <!-- Main Card with Segmented Controls Tabs -->
-        <Card.Root class="shadow-xs border-border bg-card overflow-hidden">
-          <Tabs.Root
-            value={activeTab}
-            onValueChange={(val) => (activeTab = val)}
-            class="w-full space-y-0"
+      <!-- Main Card with Segmented Controls Tabs -->
+      <Card.Root class="shadow-xs border-border bg-card overflow-hidden">
+        <Tabs.Root
+          value={activeTab}
+          onValueChange={(val) => (activeTab = val)}
+          class="w-full space-y-0"
+        >
+          <!-- Card Header Toolbar -->
+          <div
+            class="p-4 sm:p-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-border"
           >
-            <!-- Card Header Toolbar -->
-            <div class="p-4 sm:p-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-border">
-              <!-- Segmented Tabs -->
-              <Tabs.List class="h-9 p-1 bg-muted/60 border border-border rounded-lg inline-flex">
-                <Tabs.Trigger value="income" class="text-xs px-3.5 py-1">
-                  Income ({incomeList.length})
-                </Tabs.Trigger>
-                <Tabs.Trigger value="expenses" class="text-xs px-3.5 py-1">
-                  Expenses ({expenseList.length})
-                </Tabs.Trigger>
-                <Tabs.Trigger value="accounts" class="text-xs px-3.5 py-1">
-                  Accounts ({accounts.length})
-                </Tabs.Trigger>
-              </Tabs.List>
+            <!-- Segmented Tabs -->
+            <Tabs.List
+              class="h-9 p-1 bg-muted/60 border border-border rounded-lg inline-flex"
+            >
+              <Tabs.Trigger value="income" class="text-xs px-3.5 py-1">
+                Income
+              </Tabs.Trigger>
+              <Tabs.Trigger value="expenses" class="text-xs px-3.5 py-1">
+                Expenses
+              </Tabs.Trigger>
+              <Tabs.Trigger value="accounts" class="text-xs px-3.5 py-1">
+                Accounts ({accounts.length})
+              </Tabs.Trigger>
+            </Tabs.List>
 
-              <!-- Search Bar & Add Entry Action -->
-              <div class="flex items-center gap-2.5">
-                <div class="relative w-full sm:w-60">
-                  <Search class="w-3.5 h-3.5 absolute left-3 top-2.5 text-muted-foreground pointer-events-none" />
-                  <Input
-                    placeholder="Search items..."
-                    bind:value={searchQuery}
-                    class="h-8.5 pl-8 text-xs bg-muted/40 rounded-lg border-border"
-                  />
-                </div>
-
-                <Button
-                  size="sm"
-                  class="h-8.5 px-3.5 text-xs rounded-lg gap-1.5 font-medium whitespace-nowrap cursor-pointer"
-                  onclick={openAddEntryModal}
-                >
-                  <Plus class="w-3.5 h-3.5" />
-                  <span>+ Add Entry</span>
-                </Button>
+            <!-- Search Bar & Add Entry Action -->
+            <div class="flex items-center gap-2.5">
+              <div class="relative w-full sm:w-60">
+                <Search
+                  class="w-3.5 h-3.5 absolute left-3 top-2.5 text-muted-foreground pointer-events-none"
+                />
+                <Input
+                  placeholder="Search items..."
+                  bind:value={searchQuery}
+                  class="h-8.5 pl-8 text-xs bg-muted/40 rounded-lg border-border"
+                />
               </div>
+
+              <Button
+                size="sm"
+                class="h-8.5 px-3.5 text-xs rounded-lg gap-1.5 font-medium whitespace-nowrap cursor-pointer"
+                onclick={openAddEntryModal}
+              >
+                <Plus class="w-3.5 h-3.5" />
+                <span>+ Add Entry</span>
+              </Button>
             </div>
+          </div>
 
-            <!-- Tab 1: Accounts (Screen 1 - No Status Column & No Bot Duration!) -->
-            <Tabs.Content value="accounts" class="m-0 focus-visible:outline-none">
-              <AccountsTable
-                accounts={filteredAccounts}
-                buffs={buffsList}
-                subscriptions={subsList}
-                onManageAccount={(acc) => (managingAccount = acc)}
-                onDeleteAccount={handleDeleteAccount}
-              />
-            </Tabs.Content>
+          <!-- Tab 1: Accounts (Screen 1 - No Status Column & No Bot Duration!) -->
+          <Tabs.Content value="accounts" class="m-0 focus-visible:outline-none">
+            <AccountsTable
+              accounts={filteredAccounts}
+              buffs={buffsList}
+              subscriptions={subsList}
+              onManageAccount={(acc) => (managingAccount = acc)}
+              onDeleteAccount={handleDeleteAccount}
+            />
+          </Tabs.Content>
 
-            <!-- Tab 2: Income Ledger (Screen 2) -->
-            <Tabs.Content value="income" class="m-0 focus-visible:outline-none">
-              <IncomeTable
-                incomeList={filteredIncome}
-                totalIncomeIdr={summary.total_income_idr}
-                onDeleteIncome={handleDeleteIncome}
-              />
-            </Tabs.Content>
+          <!-- Tab 2: Income Ledger (Screen 2) -->
+          <Tabs.Content value="income" class="m-0 focus-visible:outline-none">
+            <IncomeTable
+              incomeList={filteredIncome}
+              totalIncomeIdr={summary.total_income_idr}
+              onDeleteIncome={handleDeleteIncome}
+            />
+          </Tabs.Content>
 
-            <!-- Tab 3: Expenses Ledger (Screen 3) -->
-            <Tabs.Content value="expenses" class="m-0 focus-visible:outline-none">
-              <ExpensesTable
-                expenseList={filteredExpenses}
-                totalExpensesIdr={summary.total_expenses_idr}
-                onDeleteExpense={handleDeleteExpense}
-              />
-            </Tabs.Content>
-          </Tabs.Root>
-        </Card.Root>
-      </div>
+          <!-- Tab 3: Expenses Ledger (Screen 3) -->
+          <Tabs.Content value="expenses" class="m-0 focus-visible:outline-none">
+            <ExpensesTable
+              expenseList={filteredExpenses}
+              totalExpensesIdr={summary.total_expenses_idr}
+              onDeleteExpense={handleDeleteExpense}
+            />
+          </Tabs.Content>
+        </Tabs.Root>
+      </Card.Root>
+    </div>
   </main>
 
   <!-- 3. ADD ENTRY MODAL DIALOG (Income / Expense / Account) -->

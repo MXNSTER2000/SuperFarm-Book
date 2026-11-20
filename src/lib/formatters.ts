@@ -38,6 +38,22 @@ export function getTodayDateStr(): string {
 }
 
 /**
+ * Formats current date for display in the dashboard header.
+ * Example: "Friday, 20 November 2026 · Asia/Jakarta"
+ */
+export function getFormattedHeaderDate(): string {
+  const dateStr = new Intl.DateTimeFormat("en-GB", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "Asia/Jakarta",
+  }).format(new Date());
+
+  return `${dateStr} · Asia/Jakarta`;
+}
+
+/**
  * Calculates remaining integer days until a given end date.
  */
 export function calculateDaysLeft(endDateStr: string): number {
