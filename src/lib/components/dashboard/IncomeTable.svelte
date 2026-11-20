@@ -6,17 +6,19 @@
    */
   import * as Table from "$lib/components/ui/table";
   import { Button } from "$lib/components/ui/button";
-  import { CoinsIcon as Coins, TrashIcon as Trash2 } from "phosphor-svelte";
+  import { CoinsIcon as Coins, TrashIcon as Trash2, PencilSimpleIcon as Pencil } from "phosphor-svelte";
   import { formatIdr, formatBits } from "$lib/formatters.js";
   import type { Income } from "$lib/types.js";
 
   let {
     incomeList = [],
     totalIncomeIdr = 0,
+    onEditIncome = () => {},
     onDeleteIncome = () => {},
   }: {
     incomeList: Income[];
     totalIncomeIdr: number;
+    onEditIncome?: (inc: Income) => void;
     onDeleteIncome: (id: any) => void;
   } = $props();
 </script>
@@ -36,7 +38,7 @@
           <Table.Head class="w-44 text-right text-xs font-semibold">BITS FARMED</Table.Head>
           <Table.Head class="w-36 text-right text-xs font-semibold">RATE / 1M</Table.Head>
           <Table.Head class="w-44 text-right text-xs font-semibold">AMOUNT (IDR)</Table.Head>
-          <Table.Head class="text-right w-20 text-xs font-semibold">ACTIONS</Table.Head>
+          <Table.Head class="text-right w-24 text-xs font-semibold">ACTIONS</Table.Head>
         </Table.Row>
       </Table.Header>
       <Table.Body>
@@ -67,14 +69,26 @@
               {/if}
             </Table.Cell>
             <Table.Cell class="text-right">
-              <Button
-                variant="ghost"
-                size="icon"
-                class="h-7 w-7 text-muted-foreground hover:text-destructive rounded-md cursor-pointer"
-                onclick={() => onDeleteIncome(inc.id)}
-              >
-                <Trash2 class="w-3.5 h-3.5" />
-              </Button>
+              <div class="flex items-center justify-end gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  class="h-7 w-7 text-muted-foreground hover:text-foreground rounded-md cursor-pointer"
+                  onclick={() => onEditIncome(inc)}
+                  title="Edit Income"
+                >
+                  <Pencil class="w-3.5 h-3.5" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  class="h-7 w-7 text-muted-foreground hover:text-destructive rounded-md cursor-pointer"
+                  onclick={() => onDeleteIncome(inc.id)}
+                  title="Delete Income"
+                >
+                  <Trash2 class="w-3.5 h-3.5" />
+                </Button>
+              </div>
             </Table.Cell>
           </Table.Row>
         {/each}

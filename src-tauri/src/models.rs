@@ -38,6 +38,16 @@ pub struct CreateIncomeInput {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateIncomeInput {
+    pub id: String,
+    pub date: String,
+    pub session_label: Option<String>,
+    pub bits: f64,
+    pub rate_per_million: Option<f64>,
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Expense {
     pub id: Option<RecordId>,
     pub date: String,                      // YYYY-MM-DD
@@ -49,6 +59,15 @@ pub struct Expense {
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CreateExpenseInput {
+    pub date: String,
+    pub label: String,
+    pub amount_idr: f64,
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateExpenseInput {
+    pub id: String,
     pub date: String,
     pub label: String,
     pub amount_idr: f64,

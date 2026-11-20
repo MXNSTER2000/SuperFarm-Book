@@ -2,7 +2,7 @@
  * Typed Tauri Backend API Bridge for Super Farm
  */
 import { invoke } from "@tauri-apps/api/core";
-import type { Account, Income, Expense, Buff, Subscription, BitFarmSummary } from "./types.js";
+import type { Account, Income, Expense, Buff, Subscription, BitFarmSummary, UpdateIncomeInput, UpdateExpenseInput } from "./types.js";
 import { toIdString } from "./formatters.js";
 
 export const api = {
@@ -27,6 +27,8 @@ export const api = {
     rate_per_million?: number | null;
     notes?: string | null;
   }): Promise<Income> => invoke("create_income", { input }),
+  updateIncome: (input: UpdateIncomeInput): Promise<Income> =>
+    invoke("update_income", { input: { ...input, id: toIdString(input.id) } }),
   deleteIncome: (id: any): Promise<boolean> =>
     invoke("delete_income", { id: toIdString(id) }),
 
@@ -38,6 +40,8 @@ export const api = {
     amount_idr: number;
     notes?: string | null;
   }): Promise<Expense> => invoke("create_expense", { input }),
+  updateExpense: (input: UpdateExpenseInput): Promise<Expense> =>
+    invoke("update_expense", { input: { ...input, id: toIdString(input.id) } }),
   deleteExpense: (id: any): Promise<boolean> =>
     invoke("delete_expense", { id: toIdString(id) }),
 

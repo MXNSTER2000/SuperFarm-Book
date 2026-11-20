@@ -4,7 +4,7 @@ use crate::db::AppDb;
 use crate::models::{
     Account, BitFarmSummary, Buff, CreateAccountInput, CreateBuffInput, CreateExpenseInput,
     CreateIncomeInput, CreateSubscriptionInput, Expense, Income, Settings, Subscription,
-    UpdateBuffInput,
+    UpdateBuffInput, UpdateExpenseInput, UpdateIncomeInput,
 };
 
 fn extract_key(raw: &str, table: &str) -> String {
@@ -235,6 +235,44 @@ pub async fn create_income(
 }
 
 #[tauri::command]
+pub async fn update_income(
+    db: State<'_, AppDb>,
+    input: UpdateIncomeInput,
+) -> Result<Income, String> {
+    let key = extract_key(&input.id, "income");
+    let query = "UPDATE type::thing('income', $id) MERGE {
+        date: $date,
+        session_label: $session_label,
+        bits: $bits,
+        rate_per_million: $rate_per_million,
+        notes: $notes
+    } RETURN AFTER";
+
+    let mut response = db
+        .query(query)
+        .bind(("id", key))
+        .bind(("date", input.date))
+        .bind(("session_label", input.session_label))
+        .bind(("bits", input.bits))
+        .bind(("rate_per_million", input.rate_per_million))
+        .bind(("notes", input.notes))
+        .await
+        .map_err(|e| format!("Failed to update income: {}", e))?;
+
+    let updated: Option<Income> = response.take(0).map_err(|e| e.to_string())?;
+
+    // Update last_used_rate in settings if provided
+    if let Some(rate) = input.rate_per_million {
+        if rate > 0.0 {
+            let update_rate_query = format!("UPDATE settings SET last_used_rate = {}", rate);
+            let _ = db.query(update_rate_query).await;
+        }
+    }
+
+    updated.ok_or_else(|| "Failed to retrieve updated income".to_string())
+}
+
+#[tauri::command]
 pub async fn delete_income(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
     let key = extract_key(&id, "income");
     let del_query = format!("DELETE type::thing('income', '{}')", key);
@@ -278,6 +316,33 @@ pub async fn create_expense(
         .map_err(|e| format!("Failed to log expense: {}", e))?;
 
     created.ok_or_else(|| "Failed to retrieve logged expense".to_string())
+}
+
+#[tauri::command]
+pub async fn update_expense(
+    db: State<'_, AppDb>,
+    input: UpdateExpenseInput,
+) -> Result<Expense, String> {
+    let key = extract_key(&input.id, "expense");
+    let query = "UPDATE type::thing('expense', $id) MERGE {
+        date: $date,
+        label: $label,
+        amount_idr: $amount_idr,
+        notes: $notes
+    } RETURN AFTER";
+
+    let mut response = db
+        .query(query)
+        .bind(("id", key))
+        .bind(("date", input.date))
+        .bind(("label", input.label))
+        .bind(("amount_idr", input.amount_idr))
+        .bind(("notes", input.notes))
+        .await
+        .map_err(|e| format!("Failed to update expense: {}", e))?;
+
+    let updated: Option<Expense> = response.take(0).map_err(|e| e.to_string())?;
+    updated.ok_or_else(|| "Failed to retrieve updated expense".to_string())
 }
 
 #[tauri::command]

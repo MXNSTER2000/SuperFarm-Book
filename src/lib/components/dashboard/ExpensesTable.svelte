@@ -5,17 +5,19 @@
    */
   import * as Table from "$lib/components/ui/table";
   import { Button } from "$lib/components/ui/button";
-  import { ReceiptIcon as Receipt, TrashIcon as Trash2 } from "phosphor-svelte";
+  import { ReceiptIcon as Receipt, TrashIcon as Trash2, PencilSimpleIcon as Pencil } from "phosphor-svelte";
   import { formatIdr } from "$lib/formatters.js";
   import type { Expense } from "$lib/types.js";
 
   let {
     expenseList = [],
     totalExpensesIdr = 0,
+    onEditExpense = () => {},
     onDeleteExpense = () => {},
   }: {
     expenseList: Expense[];
     totalExpensesIdr: number;
+    onEditExpense?: (exp: Expense) => void;
     onDeleteExpense: (id: any) => void;
   } = $props();
 </script>
@@ -34,7 +36,7 @@
           <Table.Head class="text-xs font-semibold">EXPENSE / SERVICE</Table.Head>
           <Table.Head class="w-52 text-xs font-semibold">NOTES / CATEGORY</Table.Head>
           <Table.Head class="w-44 text-right text-xs font-semibold">AMOUNT (IDR)</Table.Head>
-          <Table.Head class="text-right w-20 text-xs font-semibold">ACTIONS</Table.Head>
+          <Table.Head class="text-right w-24 text-xs font-semibold">ACTIONS</Table.Head>
         </Table.Row>
       </Table.Header>
       <Table.Body>
@@ -51,14 +53,26 @@
               {formatIdr(exp.amount_idr)}
             </Table.Cell>
             <Table.Cell class="text-right">
-              <Button
-                variant="ghost"
-                size="icon"
-                class="h-7 w-7 text-muted-foreground hover:text-destructive rounded-md"
-                onclick={() => onDeleteExpense(exp.id)}
-              >
-                <Trash2 class="w-3.5 h-3.5" />
-              </Button>
+              <div class="flex items-center justify-end gap-1">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  class="h-7 w-7 text-muted-foreground hover:text-foreground rounded-md cursor-pointer"
+                  onclick={() => onEditExpense(exp)}
+                  title="Edit Expense"
+                >
+                  <Pencil class="w-3.5 h-3.5" />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  class="h-7 w-7 text-muted-foreground hover:text-destructive rounded-md cursor-pointer"
+                  onclick={() => onDeleteExpense(exp.id)}
+                  title="Delete Expense"
+                >
+                  <Trash2 class="w-3.5 h-3.5" />
+                </Button>
+              </div>
             </Table.Cell>
           </Table.Row>
         {/each}

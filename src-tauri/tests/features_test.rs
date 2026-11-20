@@ -185,8 +185,59 @@ async fn test_all_features_comprehensive() {
     assert_eq!(all_income.len(), 2, "Should have 2 income entries");
     println!("4. Income with optional rate verified successfully.");
 
+    // Update income: mark unsold as sold with rate and updated notes
+    let unsold_item = inc_unsold.unwrap();
+    let unsold_key = extract_key(&serde_json::to_string(&unsold_item.id.unwrap()).unwrap(), "income");
+    let update_inc_query = format!(
+        "UPDATE type::thing('income', '{}') SET rate_per_million = $rate, notes = $notes",
+        unsold_key
+    );
+    let mut inc_up_resp = db
+        .query(update_inc_query)
+        .bind(("rate", 16000.0))
+        .bind(("notes", "Sold next day at Rp 16,000"))
+        .await
+        .unwrap();
+    let updated_inc: Option<models::Income> = inc_up_resp.take(0).unwrap();
+    let inc_val = updated_inc.expect("Failed to update income");
+    assert_eq!(inc_val.rate_per_million, Some(16000.0), "Income rate should now be updated");
+    println!("4b. Income update verified successfully.");
+
     // ==========================================
-    // 5. Clean up test database
+    // 5. Expense CRUD & Update
+    // ==========================================
+    let created_exp: Option<models::Expense> = db
+        .create("expense")
+        .content(serde_json::json!({
+            "date": "2026-11-20",
+            "label": "Proxy Server",
+            "amount_idr": 75000.0,
+            "notes": "Month 1",
+            "created_at": chrono::Utc::now().to_rfc3339(),
+        }))
+        .await
+        .unwrap();
+    let exp = created_exp.expect("Expense creation failed");
+    let exp_key = extract_key(&serde_json::to_string(&exp.id.unwrap()).unwrap(), "expense");
+
+    let update_exp_query = format!(
+        "UPDATE type::thing('expense', '{}') SET amount_idr = $amount, label = $label",
+        exp_key
+    );
+    let mut exp_up_resp = db
+        .query(update_exp_query)
+        .bind(("amount", 90000.0))
+        .bind(("label", "Proxy Server Premium"))
+        .await
+        .unwrap();
+    let updated_exp: Option<models::Expense> = exp_up_resp.take(0).unwrap();
+    let exp_val = updated_exp.expect("Failed to update expense");
+    assert_eq!(exp_val.amount_idr, 90000.0, "Expense amount should be updated");
+    assert_eq!(exp_val.label, "Proxy Server Premium", "Expense label should be updated");
+    println!("5. Expense create and update verified successfully.");
+
+    // ==========================================
+    // 6. Clean up test database
     // ==========================================
     let _ = std::fs::remove_dir_all(&test_dir);
     println!("All feature tests passed!");

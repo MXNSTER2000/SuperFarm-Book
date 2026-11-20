@@ -60,6 +60,7 @@
   // Modal Dialog states
   let addEntryDialogOpen = $state(false);
   let dialogEntryType = $state<"income" | "expense" | "account">("income");
+  let editingItem = $state<Income | Expense | null>(null);
 
   // Reusable Confirmation & Alert Modal Dialog State
   let confirmDialog = $state({
@@ -230,9 +231,44 @@
         notes: data.notes || null,
       });
       addEntryDialogOpen = false;
+      editingItem = null;
       await loadData();
     } catch (err) {
       showAlert("Error Recording Income", String(err));
+    }
+  }
+
+  function handleEditIncome(inc: Income) {
+    editingItem = inc;
+    dialogEntryType = "income";
+    addEntryDialogOpen = true;
+  }
+
+  async function handleUpdateIncome(
+    id: any,
+    data: {
+      bitsM: number;
+      rate?: number | null;
+      date: string;
+      session?: string;
+      notes?: string;
+    },
+  ) {
+    if (data.bitsM <= 0) return;
+    try {
+      await api.updateIncome({
+        id,
+        date: data.date,
+        session_label: data.session || null,
+        bits: data.bitsM * 1_000_000,
+        rate_per_million: data.rate && data.rate > 0 ? Number(data.rate) : null,
+        notes: data.notes || null,
+      });
+      addEntryDialogOpen = false;
+      editingItem = null;
+      await loadData();
+    } catch (err) {
+      showAlert("Error Updating Income", String(err));
     }
   }
 
@@ -269,9 +305,42 @@
         notes: data.notes || null,
       });
       addEntryDialogOpen = false;
+      editingItem = null;
       await loadData();
     } catch (err) {
       showAlert("Error Logging Expense", String(err));
+    }
+  }
+
+  function handleEditExpense(exp: Expense) {
+    editingItem = exp;
+    dialogEntryType = "expense";
+    addEntryDialogOpen = true;
+  }
+
+  async function handleUpdateExpense(
+    id: any,
+    data: {
+      label: string;
+      amount: number;
+      date: string;
+      notes?: string;
+    },
+  ) {
+    if (!data.label || data.amount <= 0) return;
+    try {
+      await api.updateExpense({
+        id,
+        date: data.date,
+        label: data.label,
+        amount_idr: Number(data.amount),
+        notes: data.notes || null,
+      });
+      addEntryDialogOpen = false;
+      editingItem = null;
+      await loadData();
+    } catch (err) {
+      showAlert("Error Updating Expense", String(err));
     }
   }
 
@@ -421,6 +490,7 @@
   }
 
   function openAddEntryModal() {
+    editingItem = null;
     if (activeTab === "income") dialogEntryType = "income";
     else if (activeTab === "expenses") dialogEntryType = "expense";
     else dialogEntryType = "account";
@@ -538,6 +608,7 @@
             <IncomeTable
               incomeList={filteredIncome}
               totalIncomeIdr={summary.total_income_idr}
+              onEditIncome={handleEditIncome}
               onDeleteIncome={handleDeleteIncome}
             />
           </Tabs.Content>
@@ -547,6 +618,7 @@
             <ExpensesTable
               expenseList={filteredExpenses}
               totalExpensesIdr={summary.total_expenses_idr}
+              onEditExpense={handleEditExpense}
               onDeleteExpense={handleDeleteExpense}
             />
           </Tabs.Content>
@@ -555,13 +627,16 @@
     </div>
   </main>
 
-  <!-- 3. ADD ENTRY MODAL DIALOG (Income / Expense / Account) -->
+  <!-- 3. ADD / EDIT ENTRY MODAL DIALOG (Income / Expense / Account) -->
   <AddEntryDialog
     bind:open={addEntryDialogOpen}
     entryType={dialogEntryType}
     lastUsedRate={summary.last_used_rate}
+    {editingItem}
     onCreateIncome={handleCreateIncome}
+    onUpdateIncome={handleUpdateIncome}
     onCreateExpense={handleCreateExpense}
+    onUpdateExpense={handleUpdateExpense}
     onCreateAccount={handleCreateAccount}
   />
 

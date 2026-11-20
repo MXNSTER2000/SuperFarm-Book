@@ -20,6 +20,15 @@ export interface Income {
   created_at: string;
 }
 
+export interface UpdateIncomeInput {
+  id: any;
+  date: string;
+  session_label?: string | null;
+  bits: number;
+  rate_per_million?: number | null;
+  notes?: string | null;
+}
+
 export interface Expense {
   id: any;
   date: string;
@@ -27,6 +36,14 @@ export interface Expense {
   amount_idr: number;
   notes?: string;
   created_at: string;
+}
+
+export interface UpdateExpenseInput {
+  id: any;
+  date: string;
+  label: string;
+  amount_idr: number;
+  notes?: string | null;
 }
 
 export interface Buff {

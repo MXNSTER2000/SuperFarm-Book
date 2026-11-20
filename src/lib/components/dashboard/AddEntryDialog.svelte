@@ -1,27 +1,32 @@
 <script lang="ts">
   /**
    * AddEntryDialog Component
-   * Modal dialog for creating new Income, Expense, or Account entries.
+   * Modal dialog for creating & editing Income, Expense, or Account entries.
    * Uses semantic tokens from app.css.
    */
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import { Label } from "$lib/components/ui/label";
-  import { PlusIcon as Plus } from "phosphor-svelte";
+  import { PlusIcon as Plus, PencilSimpleIcon as Pencil } from "phosphor-svelte";
   import { formatIdr, getTodayDateStr } from "$lib/formatters.js";
+  import type { Income, Expense } from "$lib/types.js";
 
   let {
     open = $bindable(false),
     entryType = "income",
     lastUsedRate = 15000,
+    editingItem = null,
     onCreateIncome = () => {},
+    onUpdateIncome = () => {},
     onCreateExpense = () => {},
+    onUpdateExpense = () => {},
     onCreateAccount = () => {},
   }: {
     open: boolean;
     entryType: "income" | "expense" | "account";
     lastUsedRate?: number;
+    editingItem?: Income | Expense | null;
     onCreateIncome: (data: {
       bitsM: number;
       rate?: number | null;
@@ -29,12 +34,31 @@
       session?: string;
       notes?: string;
     }) => void;
+    onUpdateIncome?: (
+      id: any,
+      data: {
+        bitsM: number;
+        rate?: number | null;
+        date: string;
+        session?: string;
+        notes?: string;
+      }
+    ) => void;
     onCreateExpense: (data: {
       label: string;
       amount: number;
       date: string;
       notes?: string;
     }) => void;
+    onUpdateExpense?: (
+      id: any,
+      data: {
+        label: string;
+        amount: number;
+        date: string;
+        notes?: string;
+      }
+    ) => void;
     onCreateAccount: (data: { name: string; notes?: string }) => void;
   } = $props();
 
@@ -58,36 +82,92 @@
   let newAccountName = $state("");
   let newAccountNotes = $state("");
 
-  // We allow quickRate to remain null/empty if bits are not yet sold
-  let rateInitialized = $state(false);
+  // Sync form inputs when editingItem changes or modal opens
+  let lastLoadedEditId = $state<any>(undefined);
+
   $effect(() => {
-    if (!rateInitialized && lastUsedRate && lastUsedRate > 0) {
-      // Keep empty by default as requested, or user can type it
-      rateInitialized = true;
+    if (open) {
+      if (editingItem) {
+        const itemAny = editingItem as any;
+        const itemId = itemAny?.id;
+        if (itemId !== lastLoadedEditId) {
+          lastLoadedEditId = itemId;
+          if ("bits" in itemAny) {
+            // Income item
+            quickBitsM = itemAny.bits / 1_000_000;
+            quickRate = itemAny.rate_per_million ?? null;
+            quickIncomeDate = itemAny.date;
+            quickIncomeSession = itemAny.session_label || "";
+            quickIncomeNotes = itemAny.notes || "";
+          } else if ("amount_idr" in itemAny) {
+            // Expense item
+            quickExpenseLabel = itemAny.label || "";
+            quickExpenseAmount = itemAny.amount_idr || 0;
+            quickExpenseDate = itemAny.date;
+            quickExpenseNotes = itemAny.notes || "";
+          }
+        }
+      } else {
+        if (lastLoadedEditId !== null) {
+          lastLoadedEditId = null;
+          quickBitsM = 50;
+          quickRate = null;
+          quickIncomeDate = getTodayDateStr();
+          quickIncomeSession = "";
+          quickIncomeNotes = "";
+          quickExpenseLabel = "";
+          quickExpenseAmount = 100000;
+          quickExpenseDate = getTodayDateStr();
+          quickExpenseNotes = "";
+          newAccountName = "";
+          newAccountNotes = "";
+        }
+      }
+    } else {
+      lastLoadedEditId = undefined;
     }
   });
 
   function submitIncome() {
-    onCreateIncome({
-      bitsM: quickBitsM,
-      rate: quickRate && Number(quickRate) > 0 ? Number(quickRate) : null,
-      date: quickIncomeDate,
-      session: quickIncomeSession,
-      notes: quickIncomeNotes,
-    });
-    quickIncomeSession = "";
-    quickIncomeNotes = "";
+    if (editingItem && "bits" in editingItem) {
+      onUpdateIncome?.(editingItem.id, {
+        bitsM: quickBitsM,
+        rate: quickRate && Number(quickRate) > 0 ? Number(quickRate) : null,
+        date: quickIncomeDate,
+        session: quickIncomeSession,
+        notes: quickIncomeNotes,
+      });
+    } else {
+      onCreateIncome({
+        bitsM: quickBitsM,
+        rate: quickRate && Number(quickRate) > 0 ? Number(quickRate) : null,
+        date: quickIncomeDate,
+        session: quickIncomeSession,
+        notes: quickIncomeNotes,
+      });
+      quickIncomeSession = "";
+      quickIncomeNotes = "";
+    }
   }
 
   function submitExpense() {
-    onCreateExpense({
-      label: quickExpenseLabel,
-      amount: quickExpenseAmount,
-      date: quickExpenseDate,
-      notes: quickExpenseNotes,
-    });
-    quickExpenseLabel = "";
-    quickExpenseNotes = "";
+    if (editingItem && "amount_idr" in editingItem) {
+      onUpdateExpense?.(editingItem.id, {
+        label: quickExpenseLabel,
+        amount: quickExpenseAmount,
+        date: quickExpenseDate,
+        notes: quickExpenseNotes,
+      });
+    } else {
+      onCreateExpense({
+        label: quickExpenseLabel,
+        amount: quickExpenseAmount,
+        date: quickExpenseDate,
+        notes: quickExpenseNotes,
+      });
+      quickExpenseLabel = "";
+      quickExpenseNotes = "";
+    }
   }
 
   function submitAccount() {
@@ -105,18 +185,22 @@
     <Dialog.Header>
       <Dialog.Title class="text-base font-bold">
         {#if entryType === "income"}
-          Log Bits Income
+          {editingItem ? "Edit Bits Income" : "Log Bits Income"}
         {:else if entryType === "expense"}
-          Log Operational Expense
+          {editingItem ? "Edit Operational Expense" : "Log Operational Expense"}
         {:else}
           Add Bot Account
         {/if}
       </Dialog.Title>
       <Dialog.Description class="text-xs text-muted-foreground">
         {#if entryType === "income"}
-          Enter Bits farmed (in Millions) and current rate
+          {editingItem
+            ? "Update Bits farmed, rate, or session notes"
+            : "Enter Bits farmed (in Millions) and current rate"}
         {:else if entryType === "expense"}
-          Record electricity, proxy, license, or booster costs
+          {editingItem
+            ? "Update expense description, amount, or date"
+            : "Record electricity, proxy, license, or booster costs"}
         {:else}
           Register a new bot farming character profile
         {/if}
@@ -175,7 +259,11 @@
       <Dialog.Footer class="gap-2 sm:gap-0">
         <Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
         <Button onclick={submitIncome} class="gap-1.5 cursor-pointer">
-          <Plus class="w-4 h-4" /> Save Income
+          {#if editingItem}
+            <Pencil class="w-4 h-4" /> Update Income
+          {:else}
+            <Plus class="w-4 h-4" /> Save Income
+          {/if}
         </Button>
       </Dialog.Footer>
     {:else if entryType === "expense"}
@@ -209,7 +297,11 @@
       <Dialog.Footer class="gap-2 sm:gap-0">
         <Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
         <Button variant="destructive" onclick={submitExpense} class="gap-1.5 cursor-pointer">
-          <Plus class="w-4 h-4" /> Save Expense
+          {#if editingItem}
+            <Pencil class="w-4 h-4" /> Update Expense
+          {:else}
+            <Plus class="w-4 h-4" /> Save Expense
+          {/if}
         </Button>
       </Dialog.Footer>
     {:else}
