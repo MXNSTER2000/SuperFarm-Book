@@ -6,6 +6,7 @@
    */
   import * as Table from "$lib/components/ui/table";
   import { Button } from "$lib/components/ui/button";
+  import { Badge } from "$lib/components/ui/badge";
   import { CoinsIcon as Coins, TrashIcon as Trash2, PencilSimpleIcon as Pencil } from "phosphor-svelte";
   import { formatIdr, formatBits } from "$lib/formatters.js";
   import type { Income } from "$lib/types.js";
@@ -58,7 +59,7 @@
               {#if inc.rate_per_million && inc.rate_per_million > 0}
                 {formatIdr(inc.rate_per_million)}
               {:else}
-                <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-muted text-muted-foreground border border-border">Unsold</span>
+                <Badge variant="outline" class="h-4.5 px-1.5 text-[10px] font-medium bg-muted text-muted-foreground border-border rounded">Unsold</Badge>
               {/if}
             </Table.Cell>
             <Table.Cell class="text-right font-mono font-bold text-xs text-foreground">

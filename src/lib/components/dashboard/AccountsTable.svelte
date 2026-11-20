@@ -6,6 +6,7 @@
    */
   import * as Table from "$lib/components/ui/table";
   import { Button } from "$lib/components/ui/button";
+  import { Badge } from "$lib/components/ui/badge";
   import { RobotIcon as Bot, TrashIcon as Trash2 } from "phosphor-svelte";
   import CategoryDropdown from "./CategoryDropdown.svelte";
   import {
@@ -82,7 +83,7 @@
     <p class="text-sm">No accounts found. Click "+ Add Entry" to add one.</p>
   </div>
 {:else}
-  <!-- Category Filter Pills Bar -->
+  <!-- Category Filter Pills Bar (shadcn-svelte Button and Badge) -->
   <div
     class="px-4 py-2.5 bg-muted/20 border-b border-border flex items-center gap-1.5 overflow-x-auto text-xs"
   >
@@ -90,50 +91,65 @@
       class="text-muted-foreground font-medium text-[11px] uppercase tracking-wider mr-1"
       >Filter:</span
     >
-    <button
-      type="button"
-      class={`px-2.5 py-1 rounded-md font-medium text-xs transition-colors cursor-pointer border ${
-        selectedCategoryFilter === "all"
-          ? "bg-foreground text-background border-foreground font-semibold"
-          : "bg-muted/60 text-muted-foreground border-border hover:text-foreground"
-      }`}
+    <Button
+      size="xs"
+      variant={selectedCategoryFilter === "all" ? "default" : "outline"}
+      class="cursor-pointer gap-1"
       onclick={() => (selectedCategoryFilter = "all")}
     >
-      All ({accounts.length})
-    </button>
-    <button
-      type="button"
-      class={`px-2.5 py-1 rounded-md font-medium text-xs transition-colors cursor-pointer border ${
+      <span>All</span>
+      <Badge variant="secondary" class="h-4 px-1 text-[10px] font-mono leading-none">
+        {accounts.length}
+      </Badge>
+    </Button>
+    <Button
+      size="xs"
+      variant={selectedCategoryFilter === "active" ? "default" : "outline"}
+      class={`cursor-pointer gap-1 ${
         selectedCategoryFilter === "active"
-          ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border-emerald-500/40 font-semibold"
-          : "bg-muted/60 text-muted-foreground border-border hover:text-foreground"
+          ? "bg-emerald-600 hover:bg-emerald-700 text-white border-transparent"
+          : "hover:bg-emerald-500/10 hover:text-emerald-600 hover:border-emerald-500/30"
       }`}
       onclick={() => (selectedCategoryFilter = "active")}
     >
-      Active ({activeCount})
-    </button>
-    <button
-      type="button"
-      class={`px-2.5 py-1 rounded-md font-medium text-xs transition-colors cursor-pointer border ${
+      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+      <span>Active</span>
+      <Badge variant="secondary" class="h-4 px-1 text-[10px] font-mono leading-none">
+        {activeCount}
+      </Badge>
+    </Button>
+    <Button
+      size="xs"
+      variant={selectedCategoryFilter === "stock" ? "default" : "outline"}
+      class={`cursor-pointer gap-1 ${
         selectedCategoryFilter === "stock"
-          ? "bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/40 font-semibold"
-          : "bg-muted/60 text-muted-foreground border-border hover:text-foreground"
+          ? "bg-amber-600 hover:bg-amber-700 text-white border-transparent"
+          : "hover:bg-amber-500/10 hover:text-amber-600 hover:border-amber-500/30"
       }`}
       onclick={() => (selectedCategoryFilter = "stock")}
     >
-      Stock ({stockCount})
-    </button>
-    <button
-      type="button"
-      class={`px-2.5 py-1 rounded-md font-medium text-xs transition-colors cursor-pointer border ${
+      <span class="w-1.5 h-1.5 rounded-full bg-amber-500"></span>
+      <span>Stock</span>
+      <Badge variant="secondary" class="h-4 px-1 text-[10px] font-mono leading-none">
+        {stockCount}
+      </Badge>
+    </Button>
+    <Button
+      size="xs"
+      variant={selectedCategoryFilter === "banned" ? "destructive" : "outline"}
+      class={`cursor-pointer gap-1 ${
         selectedCategoryFilter === "banned"
-          ? "bg-destructive/20 text-destructive border-destructive/40 font-semibold"
-          : "bg-muted/60 text-muted-foreground border-border hover:text-foreground"
+          ? ""
+          : "hover:bg-destructive/10 hover:text-destructive hover:border-destructive/30"
       }`}
       onclick={() => (selectedCategoryFilter = "banned")}
     >
-      Banned ({bannedCount})
-    </button>
+      <span class="w-1.5 h-1.5 rounded-full bg-destructive"></span>
+      <span>Banned</span>
+      <Badge variant="secondary" class="h-4 px-1 text-[10px] font-mono leading-none">
+        {bannedCount}
+      </Badge>
+    </Button>
   </div>
 
   <div class="overflow-x-auto">
@@ -187,17 +203,19 @@
             <Table.Cell>
               <div class="flex flex-wrap items-center gap-1.5 py-1">
                 {#if accBuffs.length === 0}
-                  <span
-                    class="text-xs text-muted-foreground px-2 py-0.5 rounded bg-muted border border-border"
+                  <Badge
+                    variant="outline"
+                    class="text-xs text-muted-foreground font-normal bg-muted border-border"
                   >
                     No active buffs
-                  </span>
+                  </Badge>
                 {:else}
                   {#each accBuffs as buff}
                     {@const exp = isExpired(buff.expires_at)}
                     {@const soon = isExpiringSoon(buff.expires_at)}
-                    <span
-                      class={`text-[11px] font-medium px-2 py-0.5 rounded-md inline-flex items-center gap-1 border ${
+                    <Badge
+                      variant="outline"
+                      class={`text-[11px] font-medium gap-1 rounded-md ${
                         exp
                           ? "bg-destructive/10 text-destructive border-destructive/20"
                           : soon
@@ -205,10 +223,8 @@
                             : "bg-primary/10 text-primary border-primary/20"
                       }`}
                     >
-                      {buff.name} · {calculateBuffTimeRemaining(
-                        buff.expires_at,
-                      )}
-                    </span>
+                      {buff.name} · {calculateBuffTimeRemaining(buff.expires_at)}
+                    </Badge>
                   {/each}
                 {/if}
               </div>

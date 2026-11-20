@@ -29,7 +29,12 @@
     getTodayDateStr,
     toIdString,
   } from "$lib/formatters.js";
-  import type { Account, AccountCategory, Buff, Subscription } from "$lib/types.js";
+  import type {
+    Account,
+    AccountCategory,
+    Buff,
+    Subscription,
+  } from "$lib/types.js";
 
   let {
     open = $bindable(false),
@@ -133,9 +138,13 @@
       const now = new Date();
       let expires_at = "";
       if (buffPeriod === "weekly") {
-        expires_at = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000).toISOString();
+        expires_at = new Date(
+          now.getTime() + 7 * 24 * 60 * 60 * 1000,
+        ).toISOString();
       } else if (buffPeriod === "monthly") {
-        expires_at = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
+        expires_at = new Date(
+          now.getTime() + 30 * 24 * 60 * 60 * 1000,
+        ).toISOString();
       } else {
         expires_at = new Date(buffCustomExpiry + "T23:59:59").toISOString();
       }
@@ -171,8 +180,15 @@
   }
 </script>
 
-<Dialog.Root bind:open onOpenChange={(val) => { if (!val) onClose(); }}>
-  <Dialog.Content class="sm:max-w-lg bg-card border-border max-h-[90vh] overflow-y-auto">
+<Dialog.Root
+  bind:open
+  onOpenChange={(val) => {
+    if (!val) onClose();
+  }}
+>
+  <Dialog.Content
+    class="sm:max-w-lg bg-card border-border max-h-[90vh] overflow-y-auto"
+  >
     <Dialog.Header>
       <div class="flex items-center justify-between pr-6">
         <div class="flex items-center gap-2">
@@ -184,7 +200,9 @@
           {/if}
         </div>
         <div class="flex items-center gap-1.5">
-          <span class="text-xs text-muted-foreground font-medium">Category:</span>
+          <span class="text-xs text-muted-foreground font-medium"
+            >Category:</span
+          >
           <CategoryDropdown
             value={account.category || "active"}
             onValueChange={(newCat) => onUpdateCategory(account.id, newCat)}
@@ -207,13 +225,24 @@
       </Tabs.List>
 
       <!-- TAB 1: SET BUFF -->
-      <Tabs.Content value="buffs" class="space-y-4 pt-3 focus-visible:outline-none">
+      <Tabs.Content
+        value="buffs"
+        class="space-y-4 pt-3 focus-visible:outline-none"
+      >
         <!-- New / Edit Buff Form -->
-        <div class="p-3.5 rounded-xl border border-border bg-muted/30 space-y-3">
+        <div
+          class="p-3.5 rounded-xl border border-border bg-muted/30 space-y-3"
+        >
           <div class="flex items-center justify-between">
-            <div class="text-xs font-semibold text-foreground flex items-center gap-1.5">
+            <div
+              class="text-xs font-semibold text-foreground flex items-center gap-1.5"
+            >
               <Lightning class="w-4 h-4 text-primary" />
-              <span>{editingBuffId ? "Modify Existing Buff" : "Apply New Buff"}</span>
+              <span
+                >{editingBuffId
+                  ? "Modify Existing Buff"
+                  : "Apply New Buff"}</span
+              >
             </div>
             {#if editingBuffId}
               <Button
@@ -256,15 +285,23 @@
                   </span>
                 </Select.Trigger>
                 <Select.Content>
-                  <Select.Item value="weekly" label="Weekly (7 Days)">Weekly (7 Days)</Select.Item>
-                  <Select.Item value="monthly" label="Monthly (30 Days)">Monthly (30 Days)</Select.Item>
-                  <Select.Item value="custom" label="Custom Expiry Date">Custom Expiry Date</Select.Item>
+                  <Select.Item value="weekly" label="Weekly (7 Days)"
+                    >Weekly (7 Days)</Select.Item
+                  >
+                  <Select.Item value="monthly" label="Monthly (30 Days)"
+                    >Monthly (30 Days)</Select.Item
+                  >
+                  <Select.Item value="custom" label="Custom Expiry Date"
+                    >Custom Expiry Date</Select.Item
+                  >
                 </Select.Content>
               </Select.Root>
             </div>
 
             <div class="space-y-1">
-              <Label for="modal-buff-cost" class="text-xs">Cost (IDR - Optional)</Label>
+              <Label for="modal-buff-cost" class="text-xs"
+                >Cost (IDR - Optional)</Label
+              >
               <Input
                 id="modal-buff-cost"
                 type="number"
@@ -277,7 +314,9 @@
 
           {#if buffPeriod === "custom"}
             <div class="space-y-1">
-              <Label for="modal-buff-custom-exp" class="text-xs">Expires On</Label>
+              <Label for="modal-buff-custom-exp" class="text-xs"
+                >Expires On</Label
+              >
               <Input
                 id="modal-buff-custom-exp"
                 type="date"
@@ -304,13 +343,17 @@
 
         <!-- Active Buffs on this Account -->
         <div class="space-y-2">
-          <div class="flex items-center justify-between text-xs font-semibold text-muted-foreground">
+          <div
+            class="flex items-center justify-between text-xs font-semibold text-muted-foreground"
+          >
             <span>ACTIVE BUFFS ON {account.name.toUpperCase()}</span>
             <span>{buffs.length} Total</span>
           </div>
 
           {#if buffs.length === 0}
-            <div class="p-4 text-center border border-dashed border-border rounded-xl text-xs text-muted-foreground">
+            <div
+              class="p-4 text-center border border-dashed border-border rounded-xl text-xs text-muted-foreground"
+            >
               <Sparkles class="w-5 h-5 mx-auto text-muted-foreground/40 mb-1" />
               <span>No active buffs assigned yet.</span>
             </div>
@@ -319,11 +362,18 @@
               {#each buffs as buff}
                 {@const expired = isExpired(buff.expires_at)}
                 {@const soon = isExpiringSoon(buff.expires_at)}
-                <div class="p-2.5 rounded-lg border border-border bg-card flex items-center justify-between gap-2 text-xs">
+                <div
+                  class="p-2.5 rounded-lg border border-border bg-card flex items-center justify-between gap-2 text-xs"
+                >
                   <div class="space-y-0.5 min-w-0">
-                    <div class="font-semibold text-foreground truncate flex items-center gap-1.5">
+                    <div
+                      class="font-semibold text-foreground truncate flex items-center gap-1.5"
+                    >
                       <span>{buff.name}</span>
-                      <span class="text-[10px] font-normal text-muted-foreground font-mono">({buff.period})</span>
+                      <span
+                        class="text-[10px] font-normal text-muted-foreground font-mono"
+                        >({buff.period})</span
+                      >
                     </div>
                     <div class="text-[11px] text-muted-foreground">
                       Cost: {buff.cost_idr ? formatIdr(buff.cost_idr) : "Free"}
@@ -368,20 +418,32 @@
       </Tabs.Content>
 
       <!-- TAB 2: BOT SUBSCRIPTION -->
-      <Tabs.Content value="subscription" class="space-y-4 pt-3 focus-visible:outline-none">
+      <Tabs.Content
+        value="subscription"
+        class="space-y-4 pt-3 focus-visible:outline-none"
+      >
         <!-- Current Subscription Status -->
-        <div class="p-3 rounded-xl border border-border bg-muted/40 flex items-center justify-between">
+        <div
+          class="p-3 rounded-xl border border-border bg-muted/40 flex items-center justify-between"
+        >
           <div class="space-y-0.5">
-            <div class="text-[11px] uppercase tracking-wider font-semibold text-muted-foreground">
+            <div
+              class="text-[11px] uppercase tracking-wider font-semibold text-muted-foreground"
+            >
               Current License Status
             </div>
             <div class="text-xs font-bold text-foreground">
-              {subscription ? subscription.name : "Free Tier (No active paid license)"}
+              {subscription
+                ? subscription.name
+                : "Free Tier (No active paid license)"}
             </div>
           </div>
           <div class="flex items-center gap-2">
             {#if subscription}
-              <Badge variant="outline" class="bg-primary/10 text-primary border-primary/20 text-xs">
+              <Badge
+                variant="outline"
+                class="bg-primary/10 text-primary border-primary/20 text-xs"
+              >
                 {calculateDaysLeft(subscription.end_date)} days left
               </Badge>
               <Button
@@ -394,7 +456,10 @@
                 <Trash2 class="w-3.5 h-3.5" />
               </Button>
             {:else}
-              <Badge variant="outline" class="text-muted-foreground border-border text-xs">
+              <Badge
+                variant="outline"
+                class="text-muted-foreground border-border text-xs"
+              >
                 Unlicensed
               </Badge>
             {/if}
@@ -404,7 +469,9 @@
         <!-- Subscription Form: Bot Name, Start & End Date, Cost -->
         <div class="space-y-3">
           <div class="space-y-1">
-            <Label for="modal-sub-name" class="text-xs">Bot / License Name</Label>
+            <Label for="modal-sub-name" class="text-xs"
+              >Bot / License Name</Label
+            >
             <Input
               id="modal-sub-name"
               bind:value={subName}
@@ -436,7 +503,9 @@
           </div>
 
           <div class="space-y-1">
-            <Label for="modal-sub-cost" class="text-xs">Monthly Cost (IDR)</Label>
+            <Label for="modal-sub-cost" class="text-xs"
+              >Monthly Cost (IDR)</Label
+            >
             <Input
               id="modal-sub-cost"
               type="number"
@@ -459,7 +528,12 @@
     </Tabs.Root>
 
     <Dialog.Footer class="pt-2">
-      <Button variant="outline" size="sm" onclick={onClose} class="text-xs cursor-pointer">
+      <Button
+        variant="outline"
+        size="sm"
+        onclick={onClose}
+        class="text-xs cursor-pointer"
+      >
         Close
       </Button>
     </Dialog.Footer>

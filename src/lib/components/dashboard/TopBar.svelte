@@ -13,6 +13,8 @@
     MoonIcon as Moon,
   } from "phosphor-svelte";
   import { Button } from "$lib/components/ui/button";
+  import { Badge } from "$lib/components/ui/badge";
+  import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
   import { theme } from "$lib/theme.svelte.js";
   import type { GameOption } from "$lib/types.js";
 
@@ -80,112 +82,85 @@
 
   <!-- Right Cluster: Game Selector Dropdown (ON THE RIGHT!) + DB Status -->
   <div class="flex items-center gap-3">
-    <!-- Game Selector Dropdown -->
-    <div class="relative">
-      <button
-        type="button"
+    <!-- Game Selector Dropdown (shadcn-svelte DropdownMenu) -->
+    <DropdownMenu.Root bind:open={gameDropdownOpen}>
+      <DropdownMenu.Trigger
         class="h-8.5 px-2.5 py-1.5 rounded-lg border border-border bg-card hover:bg-muted text-xs font-medium text-foreground flex items-center gap-2 transition-all cursor-pointer shadow-xs focus:outline-none focus:ring-2 focus:ring-ring/40"
-        onclick={() => (gameDropdownOpen = !gameDropdownOpen)}
       >
         <div
           class="w-5 h-5 rounded bg-primary/10 text-primary border border-primary/20 flex items-center justify-center font-bold text-[10px]"
         >
           {selectedGame.initial}
         </div>
-        <span class="font-semibold text-xs tracking-tight text-foreground"
-          >{selectedGame.name}</span
-        >
-        <span
-          class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-muted text-muted-foreground border border-border"
-        >
-          {selectedGame.code}
+        <span class="font-semibold text-xs tracking-tight text-foreground">
+          {selectedGame.name}
         </span>
+        <Badge variant="outline" class="h-4.5 px-1.5 text-[10px] font-semibold bg-muted text-muted-foreground border-border rounded">
+          {selectedGame.code}
+        </Badge>
         <CaretDown
           class={`w-3 h-3 text-muted-foreground transition-transform ${gameDropdownOpen ? "rotate-180" : ""}`}
         />
-      </button>
+      </DropdownMenu.Trigger>
 
-      {#if gameDropdownOpen}
-        <!-- Backdrop to close dropdown on outside click -->
-        <button
-          type="button"
-          class="fixed inset-0 z-40 bg-transparent cursor-default border-0 p-0 m-0 w-full h-full"
-          onclick={() => (gameDropdownOpen = false)}
-          aria-label="Close dropdown"
-        ></button>
+      <DropdownMenu.Content class="w-72 p-1.5 space-y-1" align="end" sideOffset={6}>
+        <DropdownMenu.Label class="px-2.5 py-1 text-[10px] font-bold text-muted-foreground uppercase tracking-wider">
+          Select Active Game
+        </DropdownMenu.Label>
 
-        <!-- Floating Dropdown Menu (Consistent app.css Palette) -->
-        <div
-          class="absolute right-0 mt-2 w-72 rounded-xl bg-card border border-border shadow-xl p-1.5 space-y-1 z-50 animate-in fade-in zoom-in-95 duration-100"
-        >
-          <div
-            class="px-2.5 py-1 text-[10px] font-bold text-muted-foreground uppercase tracking-wider"
-          >
-            Select Active Game
-          </div>
-
-          {#each availableGames as game}
-            <button
-              type="button"
-              class={`w-full flex items-center justify-between p-2.5 rounded-lg text-left text-xs transition-colors cursor-pointer ${
-                selectedGame.id === game.id
-                  ? "bg-primary text-primary-foreground shadow-xs"
-                  : "hover:bg-muted text-foreground"
-              }`}
-              onclick={() => {
-                selectedGame = game;
-                gameDropdownOpen = false;
-              }}
-            >
-              <div class="space-y-0.5">
-                <div class="font-semibold text-xs flex items-center gap-1.5">
-                  {game.name}
-                </div>
-                <div
-                  class={`text-[10.5px] ${
-                    selectedGame.id === game.id
-                      ? "text-primary-foreground/80"
-                      : "text-muted-foreground"
-                  }`}
-                >
-                  {game.sub}
-                </div>
-              </div>
-              {#if selectedGame.id === game.id}
-                <Check
-                  class="w-4 h-4 text-primary-foreground font-bold shrink-0"
-                />
-              {/if}
-            </button>
-          {/each}
-
-          <div class="my-1 border-t border-border"></div>
-
-          <button
-            type="button"
-            class="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
+        {#each availableGames as game}
+          <DropdownMenu.Item
+            class={`w-full flex items-center justify-between p-2.5 rounded-lg text-left text-xs transition-colors cursor-pointer ${
+              selectedGame.id === game.id
+                ? "bg-primary text-primary-foreground shadow-xs font-semibold"
+                : "hover:bg-muted text-foreground"
+            }`}
             onclick={() => {
-              gameDropdownOpen = false;
-              onAddGame();
+              selectedGame = game;
             }}
           >
-            + Add Supported Game...
-          </button>
-        </div>
-      {/if}
-    </div>
+            <div class="space-y-0.5">
+              <div class="font-semibold text-xs flex items-center gap-1.5">
+                {game.name}
+              </div>
+              <div
+                class={`text-[10.5px] ${
+                  selectedGame.id === game.id
+                    ? "text-primary-foreground/80"
+                    : "text-muted-foreground"
+                }`}
+              >
+                {game.sub}
+              </div>
+            </div>
+            {#if selectedGame.id === game.id}
+              <Check
+                class="w-4 h-4 text-primary-foreground font-bold shrink-0"
+              />
+            {/if}
+          </DropdownMenu.Item>
+        {/each}
+
+        <DropdownMenu.Separator />
+
+        <DropdownMenu.Item
+          class="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
+          onclick={onAddGame}
+        >
+          + Add Supported Game...
+        </DropdownMenu.Item>
+      </DropdownMenu.Content>
+    </DropdownMenu.Root>
 
     <div class="h-4 w-[1px] bg-border"></div>
 
-    <!-- SurrealDB status indicator -->
-    <div class="flex items-center gap-1.5 text-xs text-muted-foreground">
+    <!-- SurrealDB status badge (shadcn Badge) -->
+    <Badge variant="outline" class="h-7 px-2 gap-1.5 text-[11px] font-medium text-muted-foreground border-border bg-card/60">
       <span
-        class="w-2 h-2 rounded-full bg-primary shadow-[0_0_8px_rgba(0,122,255,0.5)]"
+        class="w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_8px_rgba(0,122,255,0.5)]"
       ></span>
-      <span class="font-medium text-[11px] hidden sm:inline"
-        >SurrealDB · Local</span
-      >
-    </div>
+      <span class="hidden sm:inline">SurrealDB · Local</span>
+    </Badge>
 
     <!-- Theme Toggle (Light / Dark Mode) -->
     <Button

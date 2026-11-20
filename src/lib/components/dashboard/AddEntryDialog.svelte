@@ -6,6 +6,7 @@
    */
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
+  import { Badge } from "$lib/components/ui/badge";
   import { Input } from "$lib/components/ui/input";
   import { Label } from "$lib/components/ui/label";
   import { PlusIcon as Plus, PencilSimpleIcon as Pencil } from "phosphor-svelte";
@@ -239,7 +240,7 @@
           {:else}
             <div class="flex items-center gap-2 font-mono">
               <span class="text-xs font-semibold text-muted-foreground">Rp 0</span>
-              <span class="text-[10px] font-semibold text-muted-foreground bg-card px-1.5 py-0.5 rounded border border-border">Unsold</span>
+              <Badge variant="outline" class="h-4.5 px-1.5 text-[10px] font-semibold text-muted-foreground bg-card rounded border-border">Unsold</Badge>
             </div>
           {/if}
         </div>
