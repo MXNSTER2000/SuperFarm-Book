@@ -9,8 +9,11 @@
     CaretDownIcon as CaretDown,
     CheckIcon as Check,
     ArrowsClockwiseIcon as RefreshCw,
+    SunIcon as Sun,
+    MoonIcon as Moon,
   } from "phosphor-svelte";
   import { Button } from "$lib/components/ui/button";
+  import { theme } from "$lib/theme.svelte.js";
   import type { GameOption } from "$lib/types.js";
 
   let {
@@ -183,6 +186,22 @@
         >SurrealDB · Local</span
       >
     </div>
+
+    <!-- Theme Toggle (Light / Dark Mode) -->
+    <Button
+      variant="ghost"
+      size="icon"
+      class="h-7 w-7 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer transition-colors"
+      onclick={() => theme.toggle()}
+      title={theme.isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+      aria-label="Toggle theme"
+    >
+      {#if theme.isDark}
+        <Sun class="w-3.5 h-3.5 text-amber-400" weight="bold" />
+      {:else}
+        <Moon class="w-3.5 h-3.5" weight="bold" />
+      {/if}
+    </Button>
 
     <Button
       variant="ghost"

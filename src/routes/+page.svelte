@@ -421,34 +421,22 @@
 
   <!-- 2. MAIN VIEWPORT -->
   <main class="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
-    {#if managingAccount}
-      <!-- SCREEN 4: ACCOUNT OPERATIONS & BUFF MANAGER -->
-      <AccountOperations
-        account={managingAccount}
-        buffs={managingAccountBuffs}
-        subscription={managingAccountSub}
-        onBack={() => (managingAccount = null)}
-        onCreateBuff={handleCreateBuff}
-        onDeleteBuff={handleDeleteBuff}
-        onCreateSubscription={handleCreateSubscription}
-      />
-    {:else}
-      <!-- DASHBOARD OVERVIEW (Screens 1, 2 & 3) -->
-      <div class="space-y-6">
-        <!-- Page Title & Timezone context -->
-        <div>
-          <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Dashboard</h2>
-          <p class="text-xs sm:text-sm text-muted-foreground">
-            Friday, 20 November 2026 · Asia/Jakarta ({selectedGame.name})
-          </p>
-        </div>
+    <!-- DASHBOARD OVERVIEW (Screens 1, 2 & 3) -->
+    <div class="space-y-6">
+      <!-- Page Title & Timezone context -->
+      <div>
+        <h2 class="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">Dashboard</h2>
+        <p class="text-xs sm:text-sm text-muted-foreground">
+          Friday, 20 November 2026 · Asia/Jakarta ({selectedGame.name})
+        </p>
+      </div>
 
-        <!-- 4-Card Overview KPI Grid -->
-        <KpiGrid
-          {summary}
-          incomeCount={incomeList.length}
-          expensesCount={expenseList.length}
-        />
+      <!-- 4-Card Overview KPI Grid -->
+      <KpiGrid
+        {summary}
+        incomeCount={incomeList.length}
+        expensesCount={expenseList.length}
+      />
 
         <!-- Main Card with Segmented Controls Tabs -->
         <Card.Root class="shadow-xs border-border bg-card overflow-hidden">
@@ -525,7 +513,6 @@
           </Tabs.Root>
         </Card.Root>
       </div>
-    {/if}
   </main>
 
   <!-- 3. ADD ENTRY MODAL DIALOG (Income / Expense / Account) -->
@@ -538,7 +525,21 @@
     onCreateAccount={handleCreateAccount}
   />
 
-  <!-- 4. CONFIRMATION & ALERT MODAL DIALOG (Replacing browser alert() and confirm()) -->
+  <!-- 4. ACCOUNT OPERATIONS & BUFF MODAL DIALOG -->
+  {#if managingAccount}
+    <AccountOperations
+      open={!!managingAccount}
+      account={managingAccount}
+      buffs={managingAccountBuffs}
+      subscription={managingAccountSub}
+      onClose={() => (managingAccount = null)}
+      onCreateBuff={handleCreateBuff}
+      onDeleteBuff={handleDeleteBuff}
+      onCreateSubscription={handleCreateSubscription}
+    />
+  {/if}
+
+  <!-- 5. CONFIRMATION & ALERT MODAL DIALOG (Replacing browser alert() and confirm()) -->
   <ConfirmDialog
     bind:open={confirmDialog.open}
     title={confirmDialog.title}
