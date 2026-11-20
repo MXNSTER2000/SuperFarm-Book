@@ -6,6 +6,23 @@ use crate::models::{
     CreateIncomeInput, CreateSubscriptionInput, Expense, Income, Settings, Subscription,
 };
 
+fn extract_key(raw: &str, table: &str) -> String {
+    // 1. If it's a JSON string like {"id":"...", "tb":"..."} or {"id":{"String":"..."}}
+    if let Ok(val) = serde_json::from_str::<serde_json::Value>(raw) {
+        if let Some(id_field) = val.get("id") {
+            if let Some(s) = id_field.as_str() {
+                return s.trim_matches('⟨').trim_matches('⟩').to_string();
+            } else if let Some(s) = id_field.get("String").and_then(|v| v.as_str()) {
+                return s.trim_matches('⟨').trim_matches('⟩').to_string();
+            }
+        }
+    }
+    // 2. If it's a string like "account:xyz" or "⟨xyz⟩" or "xyz"
+    let prefix = format!("{}:", table);
+    let s = raw.trim_start_matches(&prefix);
+    s.trim_matches('⟨').trim_matches('⟩').trim_matches('"').to_string()
+}
+
 #[tauri::command]
 pub async fn get_summary(db: State<'_, AppDb>) -> Result<BitFarmSummary, String> {
     let income_list: Vec<Income> = db
@@ -131,12 +148,12 @@ pub async fn create_account(
 
 #[tauri::command]
 pub async fn set_active_account(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
-    let clean_id = id.trim_start_matches("account:");
+    let key = extract_key(&id, "account");
     db.query("UPDATE account SET active = false")
         .await
         .map_err(|e| e.to_string())?;
 
-    let update_query = format!("UPDATE account:{} SET active = true", clean_id);
+    let update_query = format!("UPDATE type::thing('account', '{}') SET active = true", key);
     db.query(update_query).await.map_err(|e| e.to_string())?;
 
     Ok(true)
@@ -144,17 +161,23 @@ pub async fn set_active_account(db: State<'_, AppDb>, id: String) -> Result<bool
 
 #[tauri::command]
 pub async fn delete_account(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
-    let clean_id = id.trim_start_matches("account:");
+    let key = extract_key(&id, "account");
 
     // Cascading delete to buffs and subscriptions
-    let del_buffs = format!("DELETE buff WHERE account_id = '{}'", clean_id);
+    let del_buffs = format!(
+        "DELETE buff WHERE account_id = '{}' OR account_id = 'account:{}'",
+        key, key
+    );
     let _ = db.query(del_buffs).await;
 
-    let del_subs = format!("DELETE subscription WHERE account_id = '{}'", clean_id);
+    let del_subs = format!(
+        "DELETE subscription WHERE account_id = '{}' OR account_id = 'account:{}'",
+        key, key
+    );
     let _ = db.query(del_subs).await;
 
-    let _: Option<Account> = db
-        .delete(("account", clean_id))
+    let del_query = format!("DELETE type::thing('account', '{}')", key);
+    db.query(del_query)
         .await
         .map_err(|e| format!("Failed to delete account: {}", e))?;
 
@@ -206,9 +229,9 @@ pub async fn create_income(
 
 #[tauri::command]
 pub async fn delete_income(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
-    let clean_id = id.trim_start_matches("income:");
-    let _: Option<Income> = db
-        .delete(("income", clean_id))
+    let key = extract_key(&id, "income");
+    let del_query = format!("DELETE type::thing('income', '{}')", key);
+    db.query(del_query)
         .await
         .map_err(|e| format!("Failed to delete income: {}", e))?;
 
@@ -252,9 +275,9 @@ pub async fn create_expense(
 
 #[tauri::command]
 pub async fn delete_expense(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
-    let clean_id = id.trim_start_matches("expense:");
-    let _: Option<Expense> = db
-        .delete(("expense", clean_id))
+    let key = extract_key(&id, "expense");
+    let del_query = format!("DELETE type::thing('expense', '{}')", key);
+    db.query(del_query)
         .await
         .map_err(|e| format!("Failed to delete expense: {}", e))?;
 
@@ -269,8 +292,8 @@ pub async fn get_buffs(
     account_id: Option<String>,
 ) -> Result<Vec<Buff>, String> {
     let query = if let Some(ref aid) = account_id {
-        let clean = aid.trim_start_matches("account:");
-        format!("SELECT * FROM buff WHERE account_id = '{}' ORDER BY expires_at ASC", clean)
+        let key = extract_key(aid, "account");
+        format!("SELECT * FROM buff WHERE account_id = '{}' OR account_id = 'account:{}' ORDER BY expires_at ASC", key, key)
     } else {
         "SELECT * FROM buff ORDER BY expires_at ASC".to_string()
     };
@@ -282,7 +305,7 @@ pub async fn get_buffs(
 
 #[tauri::command]
 pub async fn create_buff(db: State<'_, AppDb>, input: CreateBuffInput) -> Result<Buff, String> {
-    let clean_aid = input.account_id.trim_start_matches("account:").to_string();
+    let clean_aid = extract_key(&input.account_id, "account");
 
     let created: Option<Buff> = db
         .create("buff")
@@ -303,9 +326,9 @@ pub async fn create_buff(db: State<'_, AppDb>, input: CreateBuffInput) -> Result
 
 #[tauri::command]
 pub async fn delete_buff(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
-    let clean_id = id.trim_start_matches("buff:");
-    let _: Option<Buff> = db
-        .delete(("buff", clean_id))
+    let key = extract_key(&id, "buff");
+    let del_query = format!("DELETE type::thing('buff', '{}')", key);
+    db.query(del_query)
         .await
         .map_err(|e| format!("Failed to delete buff: {}", e))?;
 
@@ -320,8 +343,8 @@ pub async fn get_subscriptions(
     account_id: Option<String>,
 ) -> Result<Vec<Subscription>, String> {
     let query = if let Some(ref aid) = account_id {
-        let clean = aid.trim_start_matches("account:");
-        format!("SELECT * FROM subscription WHERE account_id = '{}' ORDER BY end_date ASC", clean)
+        let key = extract_key(aid, "account");
+        format!("SELECT * FROM subscription WHERE account_id = '{}' OR account_id = 'account:{}' ORDER BY end_date ASC", key, key)
     } else {
         "SELECT * FROM subscription ORDER BY end_date ASC".to_string()
     };
@@ -336,7 +359,7 @@ pub async fn create_subscription(
     db: State<'_, AppDb>,
     input: CreateSubscriptionInput,
 ) -> Result<Subscription, String> {
-    let clean_aid = input.account_id.trim_start_matches("account:").to_string();
+    let clean_aid = extract_key(&input.account_id, "account");
 
     let created: Option<Subscription> = db
         .create("subscription")
@@ -356,9 +379,9 @@ pub async fn create_subscription(
 
 #[tauri::command]
 pub async fn delete_subscription(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
-    let clean_id = id.trim_start_matches("subscription:");
-    let _: Option<Subscription> = db
-        .delete(("subscription", clean_id))
+    let key = extract_key(&id, "subscription");
+    let del_query = format!("DELETE type::thing('subscription', '{}')", key);
+    db.query(del_query)
         .await
         .map_err(|e| format!("Failed to delete subscription: {}", e))?;
 
