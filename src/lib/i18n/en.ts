@@ -58,7 +58,7 @@ export const enTranslations: Translations = {
   'toolbar.exportExcel': 'Export Excel',
   'toolbar.exporting': 'Exporting...',
   'toolbar.exportTooltip': 'Export complete financial report and bot records to Excel (.xlsx)',
-  'toolbar.addEntry': '+ Add Entry',
+  'toolbar.addEntry': 'Add Entry',
   'toolbar.failedLoad': 'Failed to load dashboard data: {error}',
 
   // Categories

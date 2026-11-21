@@ -58,7 +58,7 @@ export const idTranslations: Translations = {
   'toolbar.exportExcel': 'Ekspor Excel',
   'toolbar.exporting': 'Mengekspor...',
   'toolbar.exportTooltip': 'Ekspor laporan keuangan lengkap dan data bot ke Excel (.xlsx)',
-  'toolbar.addEntry': '+ Tambah Data',
+  'toolbar.addEntry': 'Tambah Data',
   'toolbar.failedLoad': 'Gagal memuat data dashboard: {error}',
 
   // Categories
