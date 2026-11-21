@@ -6,6 +6,7 @@
    * Clean typography badge without colored dots.
    */
   import * as Select from "$lib/components/ui/select/index.js";
+  import { t } from "$lib/i18n/index.svelte.js";
   import type { AccountCategory } from "$lib/types.js";
 
   let {
@@ -20,31 +21,31 @@
     fullWidth?: boolean;
   } = $props();
 
-  const categories: {
+  let categories = $derived<{
     id: AccountCategory;
     label: string;
     desc: string;
     pill: string;
-  }[] = [
+  }[]>([
     {
       id: "active",
-      label: "Active",
-      desc: "Online · Farming",
+      label: t("category.active"),
+      desc: t("category.activeDesc"),
       pill: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 hover:bg-emerald-500/15",
     },
     {
       id: "stock",
-      label: "Stock",
-      desc: "Reserve · Mule",
+      label: t("category.stock"),
+      desc: t("category.stockDesc"),
       pill: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 hover:bg-amber-500/15",
     },
     {
       id: "banned",
-      label: "Banned",
-      desc: "Restricted · Offline",
+      label: t("category.banned"),
+      desc: t("category.bannedDesc"),
       pill: "bg-destructive/10 text-destructive border-destructive/20 hover:bg-destructive/15",
     },
-  ];
+  ]);
 
   let currentCategory = $derived(
     categories.find((c) => c.id === value) || categories[0]

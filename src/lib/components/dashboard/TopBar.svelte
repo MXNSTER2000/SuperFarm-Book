@@ -1,7 +1,7 @@
 <script lang="ts">
   /**
    * TopBar Component
-   * macOS Window Titlebar with Traffic Lights, Brand Mark, Game Selector, and SurrealDB Status.
+   * macOS Window Titlebar with Brand Mark, Game Selector, SurrealDB Status, Language Switcher, and Theme Toggle.
    * Uses semantic tokens from app.css for high contrast and readability.
    */
   import {
@@ -9,12 +9,14 @@
     ArrowsClockwiseIcon as RefreshCw,
     SunIcon as Sun,
     MoonIcon as Moon,
+    TranslateIcon as Translate,
   } from "phosphor-svelte";
   import { Button } from "$lib/components/ui/button";
   import { Badge } from "$lib/components/ui/badge";
   import * as Select from "$lib/components/ui/select/index.js";
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
   import { theme } from "$lib/theme.svelte.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import type { GameOption } from "$lib/types.js";
 
   let {
@@ -79,16 +81,16 @@
             {/snippet}
           </Tooltip.Trigger>
           <Tooltip.Content side="bottom" class="text-xs">
-            Super Farm Desktop Client · Build 2026.11
+            {t('topbar.versionTooltip')}
           </Tooltip.Content>
         </Tooltip.Root>
       </div>
     </div>
   </div>
 
-  <!-- Right Cluster: Game Selector Dropdown (ON THE RIGHT!) + DB Status -->
-  <div class="flex items-center gap-3">
-    <!-- Game Selector Dropdown (Official shadcn-svelte Select primitive) -->
+  <!-- Right Cluster: Game Selector Dropdown + DB Status + Language Switcher + Theme Toggle + Refresh -->
+  <div class="flex items-center gap-2.5 sm:gap-3">
+    <!-- Game Selector Dropdown -->
     <Select.Root
       value={selectedGame.id}
       onValueChange={(val: string) => {
@@ -121,7 +123,7 @@
         <div
           class="px-2.5 py-1 text-[10px] font-bold text-muted-foreground uppercase tracking-wider"
         >
-          Select Active Game
+          {t('topbar.selectGame')}
         </div>
 
         {#each availableGames as game}
@@ -148,14 +150,14 @@
           class="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
           onclick={onAddGame}
         >
-          + Add Supported Game...
+          {t('topbar.addGame')}
         </button>
       </Select.Content>
     </Select.Root>
 
     <div class="h-4 w-[1px] bg-border"></div>
 
-    <!-- SurrealDB status badge (shadcn Badge + Tooltip) -->
+    <!-- SurrealDB status badge -->
     <Tooltip.Root>
       <Tooltip.Trigger>
         {#snippet child({ props })}
@@ -164,14 +166,36 @@
               <span
                 class="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(52,199,89,0.5)]"
               ></span>
-              <span class="hidden sm:inline">SurrealDB · Local</span>
+              <span class="hidden sm:inline">{t('topbar.dbStatus')}</span>
             </Badge>
           </div>
         {/snippet}
       </Tooltip.Trigger>
       <Tooltip.Content side="bottom" class="text-xs">
-        <p class="font-semibold text-foreground">SurrealDB Local Instance</p>
-        <p class="text-[10.5px] text-muted-foreground">Embedded database engine running in-process via RocksDB / memory</p>
+        <p class="font-semibold text-foreground">{t('topbar.dbTooltipTitle')}</p>
+        <p class="text-[10.5px] text-muted-foreground">{t('topbar.dbTooltipDesc')}</p>
+      </Tooltip.Content>
+    </Tooltip.Root>
+
+    <!-- Language Switcher (Indonesian / English Toggle) -->
+    <Tooltip.Root>
+      <Tooltip.Trigger>
+        {#snippet child({ props })}
+          <Button
+            {...props}
+            variant="ghost"
+            size="sm"
+            class="h-7 px-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer transition-colors flex items-center gap-1 font-semibold text-xs"
+            onclick={() => i18n.toggleLocale()}
+            aria-label="Switch Language"
+          >
+            <Translate class="w-3.5 h-3.5 text-primary" weight="bold" />
+            <span class="text-[11px] font-bold tracking-wider">{i18n.current.toUpperCase()}</span>
+          </Button>
+        {/snippet}
+      </Tooltip.Trigger>
+      <Tooltip.Content side="bottom" class="text-xs">
+        {t('topbar.languageTooltip')}
       </Tooltip.Content>
     </Tooltip.Root>
 
@@ -196,7 +220,7 @@
         {/snippet}
       </Tooltip.Trigger>
       <Tooltip.Content side="bottom">
-        {theme.isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
+        {theme.isDark ? t('topbar.themeToLight') : t('topbar.themeToDark')}
       </Tooltip.Content>
     </Tooltip.Root>
 
@@ -217,7 +241,7 @@
         {/snippet}
       </Tooltip.Trigger>
       <Tooltip.Content side="bottom">
-        Fetch latest farm metrics & status
+        {t('topbar.refreshTooltip')}
       </Tooltip.Content>
     </Tooltip.Root>
   </div>

@@ -20,11 +20,12 @@ export function formatIdr(amount?: number | null): string {
 
 /**
  * Formats raw bit counts into Millions with one decimal place.
- * Example: 1248500000 -> "1.248,5 M"
+ * Example: 1248500000 -> "1.248,5 M" (id) or "1,248.5 M" (en)
  */
-export function formatBits(bits: number): string {
+export function formatBits(bits: number, locale: string = "id"): string {
   const inMillions = bits / 1_000_000;
-  return `${inMillions.toLocaleString("id-ID", { maximumFractionDigits: 1 })} M`;
+  const numLocale = locale === "id" ? "id-ID" : "en-US";
+  return `${inMillions.toLocaleString(numLocale, { maximumFractionDigits: 1 })} M`;
 }
 
 /**
@@ -40,11 +41,16 @@ export function getTodayDateStr(now: Date = new Date()): string {
 
 /**
  * Formats current date for display in the dashboard header, using the
- * machine's local timezone.
- * Example: "Friday, 20 November 2026 · Asia/Jakarta"
+ * machine's local timezone and requested language.
+ * Example (id): "Jumat, 20 November 2026 · Asia/Jakarta"
+ * Example (en): "Friday, 20 November 2026 · Asia/Jakarta"
  */
-export function getFormattedHeaderDate(now: Date = new Date()): string {
-  const dateStr = new Intl.DateTimeFormat("en-GB", {
+export function getFormattedHeaderDate(
+  now: Date = new Date(),
+  locale: string = "id",
+): string {
+  const dateLocale = locale === "id" ? "id-ID" : "en-GB";
+  const dateStr = new Intl.DateTimeFormat(dateLocale, {
     weekday: "long",
     day: "numeric",
     month: "long",
@@ -68,18 +74,45 @@ export function calculateDaysLeft(
 }
 
 /**
+ * Formats remaining integer days into a localized string.
+ * Example (id): "5 hari tersisa"
+ * Example (en): "5d left"
+ */
+export function calculateDaysLeftStr(
+  endDateStr: string,
+  now: Date = new Date(),
+  locale: string = "id",
+): string {
+  const days = calculateDaysLeft(endDateStr, now);
+  if (locale === "id") {
+    return `${days} hari tersisa`;
+  }
+  return `${days}d left`;
+}
+
+/**
  * Formats a buff's remaining time into a concise human-readable countdown string.
- * Example: "2d 4h left", "18h left", "Expired"
+ * Example (id): "2h 4j tersisa", "18j tersisa", "Kedaluwarsa"
+ * Example (en): "2d 4h left", "18h left", "Expired"
  */
 export function calculateBuffTimeRemaining(
   expiresAtStr: string,
   now: Date = new Date(),
+  locale: string = "id",
 ): string {
   const exp = new Date(expiresAtStr);
   const diffMs = exp.getTime() - now.getTime();
-  if (diffMs <= 0) return "Expired";
+  if (diffMs <= 0) {
+    return locale === "id" ? "Kedaluwarsa" : "Expired";
+  }
   const hours = Math.floor(diffMs / (1000 * 60 * 60));
   const days = Math.floor(hours / 24);
+
+  if (locale === "id") {
+    if (days > 0) return `${days}h ${hours % 24}j tersisa`;
+    return `${hours}j tersisa`;
+  }
+
   if (days > 0) return `${days}d ${hours % 24}h left`;
   return `${hours}h left`;
 }

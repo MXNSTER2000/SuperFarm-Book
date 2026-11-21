@@ -2,7 +2,7 @@
   /**
    * KpiGrid Component
    * 4-Card Overview KPI row (Bits Farmed, Total Income, Total Expenses, Net Profit).
-   * Fully uses app.css semantic tokens.
+   * Fully uses app.css semantic tokens and reactive i18n translations.
    */
   import * as Card from "$lib/components/ui/card";
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
@@ -13,6 +13,7 @@
     WalletIcon as Wallet,
   } from "phosphor-svelte";
   import { formatIdr, formatBits } from "$lib/formatters.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import type { BitFarmSummary } from "$lib/types.js";
 
   let {
@@ -36,13 +37,13 @@
             {#snippet child({ props })}
               <div {...props} class="cursor-help">
                 <Card.Description class="text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors">
-                  Bits Farmed
+                  {t('kpi.bitsFarmed')}
                 </Card.Description>
               </div>
             {/snippet}
           </Tooltip.Trigger>
           <Tooltip.Content side="top" class="max-w-xs text-xs">
-            Total cumulative bits accumulated across all active bot farming sessions.
+            {t('kpi.bitsFarmedTooltip')}
           </Tooltip.Content>
         </Tooltip.Root>
         <div class="p-1.5 rounded-lg bg-primary/10 text-primary">
@@ -50,7 +51,7 @@
         </div>
       </div>
       <Card.Title class="text-2xl font-bold font-mono tracking-tight text-foreground">
-        {formatBits(summary.total_bits)}
+        {formatBits(summary.total_bits, i18n.current)}
       </Card.Title>
     </Card.Header>
     <Card.Content>
@@ -58,12 +59,12 @@
         <Tooltip.Trigger>
           {#snippet child({ props })}
             <p {...props} class="text-xs text-muted-foreground font-medium cursor-help">
-              Rate: <span class="text-foreground font-semibold">{formatIdr(summary.last_used_rate)}/1M</span>
+              {t('kpi.rate')} <span class="text-foreground font-semibold">{formatIdr(summary.last_used_rate)}/1M</span>
             </p>
           {/snippet}
         </Tooltip.Trigger>
         <Tooltip.Content side="bottom" class="text-xs">
-          Active valuation: 1,000,000 Bits = {formatIdr(summary.last_used_rate)}
+          {t('kpi.rateTooltip', { rate: formatIdr(summary.last_used_rate) })}
         </Tooltip.Content>
       </Tooltip.Root>
     </Card.Content>
@@ -78,13 +79,13 @@
             {#snippet child({ props })}
               <div {...props} class="cursor-help">
                 <Card.Description class="text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors">
-                  Total Income
+                  {t('kpi.totalIncome')}
                 </Card.Description>
               </div>
             {/snippet}
           </Tooltip.Trigger>
           <Tooltip.Content side="top" class="max-w-xs text-xs">
-            Gross revenue from sold Bits converted into Indonesian Rupiah (IDR).
+            {t('kpi.totalIncomeTooltip')}
           </Tooltip.Content>
         </Tooltip.Root>
         <div class="p-1.5 rounded-lg bg-primary/10 text-primary">
@@ -97,7 +98,7 @@
     </Card.Header>
     <Card.Content>
       <p class="text-xs text-muted-foreground font-medium">
-        <span class="text-foreground font-semibold">{incomeCount}</span> sales recorded
+        {t('kpi.salesCount', { count: incomeCount })}
       </p>
     </Card.Content>
   </Card.Root>
@@ -111,13 +112,13 @@
             {#snippet child({ props })}
               <div {...props} class="cursor-help">
                 <Card.Description class="text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors">
-                  Total Expenses
+                  {t('kpi.totalExpenses')}
                 </Card.Description>
               </div>
             {/snippet}
           </Tooltip.Trigger>
           <Tooltip.Content side="top" class="max-w-xs text-xs">
-            Operational overhead including bot licenses, proxy, and server fees.
+            {t('kpi.totalExpensesTooltip')}
           </Tooltip.Content>
         </Tooltip.Root>
         <div class="p-1.5 rounded-lg bg-destructive/10 text-destructive">
@@ -130,7 +131,7 @@
     </Card.Header>
     <Card.Content>
       <p class="text-xs text-muted-foreground font-medium">
-        <span class="text-destructive font-semibold">{expensesCount}</span> expenses recorded
+        {t('kpi.expensesCount', { count: expensesCount })}
       </p>
     </Card.Content>
   </Card.Root>
@@ -144,13 +145,16 @@
             {#snippet child({ props })}
               <div {...props} class="cursor-help">
                 <Card.Description class="text-xs font-semibold uppercase tracking-wider text-muted-foreground hover:text-foreground transition-colors">
-                  Net Profit
+                  {t('kpi.netProfit')}
                 </Card.Description>
               </div>
             {/snippet}
           </Tooltip.Trigger>
           <Tooltip.Content side="top" class="max-w-xs text-xs">
-            Net Margin = {formatIdr(summary.total_income_idr)} (Income) - {formatIdr(summary.total_expenses_idr)} (Expenses)
+            {t('kpi.netProfitTooltip', {
+              income: formatIdr(summary.total_income_idr),
+              expense: formatIdr(summary.total_expenses_idr),
+            })}
           </Tooltip.Content>
         </Tooltip.Root>
         <div class="p-1.5 rounded-lg bg-primary/10 text-primary">
@@ -167,7 +171,7 @@
     </Card.Header>
     <Card.Content>
       <p class="text-xs text-muted-foreground font-medium">
-        Income minus operational costs
+        {t('kpi.netProfitSub')}
       </p>
     </Card.Content>
   </Card.Root>

@@ -2,7 +2,7 @@
   /**
    * AccountOperations Component
    * Modal dialog for bot account configuration: Buff Timers and Bot Subscriptions.
-   * Completely utilizes app.css semantic tokens and UI primitives.
+   * Completely utilizes app.css semantic tokens, UI primitives, and reactive i18n translations.
    */
   import * as Dialog from "$lib/components/ui/dialog";
   import * as Tabs from "$lib/components/ui/tabs";
@@ -23,13 +23,14 @@
   } from "phosphor-svelte";
   import {
     formatIdr,
-    calculateDaysLeft,
+    calculateDaysLeftStr,
     calculateBuffTimeRemaining,
     isExpiringSoon,
     isExpired,
     getTodayDateStr,
     toRecordKey,
   } from "$lib/formatters.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import type {
     Account,
     AccountCategory,
@@ -195,13 +196,13 @@
       <div class="flex items-center justify-between pr-6">
         <div class="flex items-center gap-2">
           <Dialog.Title class="text-base font-bold text-foreground">
-            Settings: <span class="text-primary">{account.name}</span>
+            {t('operations.title', { name: account.name })}
           </Dialog.Title>
         </div>
         <div class="flex items-center gap-1.5">
-          <span class="text-xs text-muted-foreground font-medium"
-            >Category:</span
-          >
+          <span class="text-xs text-muted-foreground font-medium">
+            {t('operations.category')}
+          </span>
           <CategoryDropdown
             value={account.category || "active"}
             onValueChange={(newCat) => onUpdateCategory(account.id, newCat)}
@@ -209,17 +210,17 @@
         </div>
       </div>
       <Dialog.Description class="text-xs text-muted-foreground">
-        Configure active buffs and bot license subscription for this account.
+        {t('operations.description')}
       </Dialog.Description>
     </Dialog.Header>
 
     <Tabs.Root bind:value={activeTab} class="w-full pt-2">
       <Tabs.List class="grid grid-cols-2 w-full h-9 bg-muted p-1 rounded-lg">
         <Tabs.Trigger value="buffs" class="text-xs font-semibold">
-          Set Buff ({buffs.filter((b) => !isExpired(b.expires_at, now)).length})
+          {t('operations.tabBuffs', { count: buffs.filter((b) => !isExpired(b.expires_at, now)).length })}
         </Tabs.Trigger>
         <Tabs.Trigger value="subscription" class="text-xs font-semibold">
-          Bot Subscription
+          {t('operations.tabSubscription')}
         </Tabs.Trigger>
       </Tabs.List>
 
@@ -237,11 +238,11 @@
               class="text-xs font-semibold text-foreground flex items-center gap-1.5"
             >
               <Lightning class="w-4 h-4 text-primary" />
-              <span
-                >{editingBuffId
-                  ? "Modify Existing Buff"
-                  : "Apply New Buff"}</span
-              >
+              <span>
+                {editingBuffId
+                  ? t('operations.modifyBuff')
+                  : t('operations.applyNewBuff')}
+              </span>
             </div>
             {#if editingBuffId}
               <Button
@@ -250,24 +251,24 @@
                 class="h-6 px-2 text-[11px] text-muted-foreground hover:text-foreground cursor-pointer gap-1"
                 onclick={cancelEditBuff}
               >
-                <X class="w-3 h-3" /> Cancel Edit
+                <X class="w-3 h-3" /> {t('operations.cancelEdit')}
               </Button>
             {/if}
           </div>
 
           <div class="space-y-1">
-            <Label for="modal-buff-name" class="text-xs">Buff Name</Label>
+            <Label for="modal-buff-name" class="text-xs">{t('operations.buffName')}</Label>
             <Input
               id="modal-buff-name"
               bind:value={buffName}
-              placeholder="e.g. EXP Drop Buff, Gold Booster"
+              placeholder={t('operations.buffNamePlaceholder')}
               class="h-8.5 text-xs bg-background"
             />
           </div>
 
           <div class="grid grid-cols-2 gap-3">
             <div class="space-y-1">
-              <Label for="modal-buff-period" class="text-xs">Duration</Label>
+              <Label for="modal-buff-period" class="text-xs">{t('operations.duration')}</Label>
               <Select.Root
                 value={buffPeriod}
                 onValueChange={(val: string) => {
@@ -277,30 +278,30 @@
                 <Select.Trigger class="h-8.5 bg-background">
                   <span class="text-xs">
                     {buffPeriod === "weekly"
-                      ? "Weekly (7 Days)"
+                      ? t('operations.weekly')
                       : buffPeriod === "monthly"
-                        ? "Monthly (30 Days)"
-                        : "Custom Expiry Date"}
+                        ? t('operations.monthly')
+                        : t('operations.customDate')}
                   </span>
                 </Select.Trigger>
                 <Select.Content>
-                  <Select.Item value="weekly" label="Weekly (7 Days)"
-                    >Weekly (7 Days)</Select.Item
-                  >
-                  <Select.Item value="monthly" label="Monthly (30 Days)"
-                    >Monthly (30 Days)</Select.Item
-                  >
-                  <Select.Item value="custom" label="Custom Expiry Date"
-                    >Custom Expiry Date</Select.Item
-                  >
+                  <Select.Item value="weekly" label={t('operations.weekly')}>
+                    {t('operations.weekly')}
+                  </Select.Item>
+                  <Select.Item value="monthly" label={t('operations.monthly')}>
+                    {t('operations.monthly')}
+                  </Select.Item>
+                  <Select.Item value="custom" label={t('operations.customDate')}>
+                    {t('operations.customDate')}
+                  </Select.Item>
                 </Select.Content>
               </Select.Root>
             </div>
 
             <div class="space-y-1">
-              <Label for="modal-buff-cost" class="text-xs"
-                >Cost (IDR - Optional)</Label
-              >
+              <Label for="modal-buff-cost" class="text-xs">
+                {t('operations.buffCost')}
+              </Label>
               <Input
                 id="modal-buff-cost"
                 type="number"
@@ -313,9 +314,9 @@
 
           {#if buffPeriod === "custom" || editingBuffId}
             <div class="space-y-1">
-              <Label for="modal-buff-custom-exp" class="text-xs"
-                >Expires On</Label
-              >
+              <Label for="modal-buff-custom-exp" class="text-xs">
+                {t('operations.expiresOn')}
+              </Label>
               <DatePicker
                 id="modal-buff-custom-exp"
                 bind:value={buffCustomExpiry}
@@ -331,10 +332,10 @@
           >
             {#if editingBuffId}
               <Pencil class="w-3.5 h-3.5" />
-              <span>Update Buff</span>
+              <span>{t('operations.updateBuff')}</span>
             {:else}
               <Lightning class="w-3.5 h-3.5" />
-              <span>Apply Buff</span>
+              <span>{t('operations.applyBuff')}</span>
             {/if}
           </Button>
         </div>
@@ -344,8 +345,8 @@
           <div
             class="flex items-center justify-between text-xs font-semibold text-muted-foreground"
           >
-            <span>ACTIVE BUFFS ON {account.name.toUpperCase()}</span>
-            <span>{buffs.length} Total</span>
+            <span>{t('operations.activeBuffsHeading', { name: account.name.toUpperCase() })}</span>
+            <span>{t('operations.totalBuffs', { count: buffs.length })}</span>
           </div>
 
           {#if buffs.length === 0}
@@ -353,7 +354,7 @@
               class="p-4 text-center border border-dashed border-border rounded-xl text-xs text-muted-foreground"
             >
               <Sparkles class="w-5 h-5 mx-auto text-muted-foreground/40 mb-1" />
-              <span>No active buffs assigned yet.</span>
+              <span>{t('operations.noActiveBuffs')}</span>
             </div>
           {:else}
             <div class="space-y-1.5 max-h-48 overflow-y-auto pr-0.5">
@@ -374,7 +375,7 @@
                       >
                     </div>
                     <div class="text-[11px] text-muted-foreground">
-                      Cost: {buff.cost_idr ? formatIdr(buff.cost_idr) : "Free"}
+                      {t('operations.cost', { cost: buff.cost_idr ? formatIdr(buff.cost_idr) : t('common.free') })}
                     </div>
                   </div>
 
@@ -387,14 +388,14 @@
                           ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20 text-[10px] py-0"
                           : "bg-primary/10 text-primary border-primary/20 text-[10px] py-0"}
                     >
-                      {calculateBuffTimeRemaining(buff.expires_at, now)}
+                      {calculateBuffTimeRemaining(buff.expires_at, now, i18n.current)}
                     </Badge>
                     <Button
                       variant="ghost"
                       size="icon"
                       class="h-6 w-6 text-muted-foreground hover:text-primary rounded-md cursor-pointer"
                       onclick={() => startEditBuff(buff)}
-                      title="Edit buff"
+                      title={t('operations.editBuffTooltip')}
                     >
                       <Pencil class="w-3 h-3" />
                     </Button>
@@ -403,7 +404,7 @@
                       size="icon"
                       class="h-6 w-6 text-muted-foreground hover:text-destructive rounded-md cursor-pointer"
                       onclick={() => onDeleteBuff(buff.id)}
-                      title="Remove buff"
+                      title={t('operations.removeBuffTooltip')}
                     >
                       <Trash2 class="w-3 h-3" />
                     </Button>
@@ -428,12 +429,12 @@
             <div
               class="text-[11px] uppercase tracking-wider font-semibold text-muted-foreground"
             >
-              Current License Status
+              {t('operations.licenseStatus')}
             </div>
             <div class="text-xs font-bold text-foreground">
               {subscription
                 ? subscription.name
-                : "Free Tier (No active paid license)"}
+                : t('operations.unlicensedStatus')}
             </div>
           </div>
           <div class="flex items-center gap-2">
@@ -442,14 +443,14 @@
                 variant="outline"
                 class="bg-primary/10 text-primary border-primary/20 text-xs"
               >
-                {calculateDaysLeft(subscription.end_date, now)} days left
+                {calculateDaysLeftStr(subscription.end_date, now, i18n.current)}
               </Badge>
               <Button
                 variant="ghost"
                 size="icon"
                 class="h-7 w-7 text-muted-foreground hover:text-destructive rounded-md cursor-pointer"
                 onclick={() => onDeleteSubscription(subscription.id)}
-                title="Remove subscription / revert to Free Tier"
+                title={t('operations.removeSubTooltip')}
               >
                 <Trash2 class="w-3.5 h-3.5" />
               </Button>
@@ -458,7 +459,7 @@
                 variant="outline"
                 class="text-muted-foreground border-border text-xs"
               >
-                Unlicensed
+                {t('operations.unlicensed')}
               </Badge>
             {/if}
           </div>
@@ -467,20 +468,20 @@
         <!-- Subscription Form: Bot Name, Start & End Date, Cost -->
         <div class="space-y-3">
           <div class="space-y-1">
-            <Label for="modal-sub-name" class="text-xs"
-              >Bot / License Name</Label
-            >
+            <Label for="modal-sub-name" class="text-xs">
+              {t('operations.subName')}
+            </Label>
             <Input
               id="modal-sub-name"
               bind:value={subName}
-              placeholder="e.g. VIP Bot License"
+              placeholder={t('operations.subNamePlaceholder')}
               class="h-8.5 text-xs bg-background"
             />
           </div>
 
           <div class="grid grid-cols-2 gap-3">
             <div class="space-y-1">
-              <Label for="modal-sub-start" class="text-xs">Start Date</Label>
+              <Label for="modal-sub-start" class="text-xs">{t('operations.startDate')}</Label>
               <DatePicker
                 id="modal-sub-start"
                 bind:value={subStartDate}
@@ -489,7 +490,7 @@
             </div>
 
             <div class="space-y-1">
-              <Label for="modal-sub-end" class="text-xs">End Date</Label>
+              <Label for="modal-sub-end" class="text-xs">{t('operations.endDate')}</Label>
               <DatePicker
                 id="modal-sub-end"
                 bind:value={subEndDate}
@@ -499,9 +500,9 @@
           </div>
 
           <div class="space-y-1">
-            <Label for="modal-sub-cost" class="text-xs"
-              >Monthly Cost (IDR)</Label
-            >
+            <Label for="modal-sub-cost" class="text-xs">
+              {t('operations.monthlyCost')}
+            </Label>
             <Input
               id="modal-sub-cost"
               type="number"
@@ -517,7 +518,7 @@
             onclick={handleSubSubmit}
           >
             <CalendarClock class="w-3.5 h-3.5" />
-            <span>Save Bot Subscription</span>
+            <span>{t('operations.saveSub')}</span>
           </Button>
         </div>
       </Tabs.Content>
@@ -530,7 +531,7 @@
         onclick={onClose}
         class="text-xs cursor-pointer"
       >
-        Close
+        {t('common.close')}
       </Button>
     </Dialog.Footer>
   </Dialog.Content>

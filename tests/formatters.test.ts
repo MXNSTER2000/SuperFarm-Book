@@ -4,6 +4,7 @@ import {
   formatIdr,
   formatBits,
   calculateDaysLeft,
+  calculateDaysLeftStr,
   calculateBuffTimeRemaining,
   isExpiringSoon,
   isExpired,
@@ -21,9 +22,10 @@ describe('Formatters and Utilities Unit Tests', () => {
     assert.match(formatIdr(undefined), /0/);
   });
 
-  test('formatBits formats large numbers into Millions', () => {
-    assert.strictEqual(formatBits(50_000_000), '50 M');
-    assert.strictEqual(formatBits(1_500_000), '1,5 M');
+  test('formatBits formats large numbers into Millions with locale awareness', () => {
+    assert.strictEqual(formatBits(50_000_000, 'id'), '50 M');
+    assert.strictEqual(formatBits(1_500_000, 'id'), '1,5 M');
+    assert.strictEqual(formatBits(1_500_000, 'en'), '1.5 M');
   });
 
   test('toIdString extracts ids from diverse SurrealDB representations', () => {
@@ -49,29 +51,53 @@ describe('Formatters and Utilities Unit Tests', () => {
     assert.strictEqual(getTodayDateStr(local), '2026-11-20');
   });
 
-  test('getFormattedHeaderDate includes the resolved system timezone', () => {
-    const formatted = getFormattedHeaderDate(new Date(2026, 10, 20, 12, 0, 0));
-    assert.match(formatted, /Friday/);
-    assert.match(formatted, /20 November 2026/);
+  test('getFormattedHeaderDate supports both Indonesian and English locales', () => {
+    const date = new Date(2026, 10, 20, 12, 0, 0);
+
+    const formattedEn = getFormattedHeaderDate(date, 'en');
+    assert.match(formattedEn, /Friday/);
+    assert.match(formattedEn, /20 November 2026/);
+
+    const formattedId = getFormattedHeaderDate(date, 'id');
+    assert.match(formattedId, /Jumat/);
+    assert.match(formattedId, /20 November 2026/);
   });
 
-  test('calculateDaysLeft correctly calculates remaining days', () => {
+  test('calculateDaysLeft and calculateDaysLeftStr correctly calculate remaining days', () => {
     const futureDate = new Date();
     futureDate.setDate(futureDate.getDate() + 5);
     const dateStr = futureDate.toISOString().split('T')[0];
     const left = calculateDaysLeft(dateStr);
     assert.ok(left >= 4 && left <= 6);
+
+    const leftStrId = calculateDaysLeftStr(dateStr, new Date(), 'id');
+    assert.match(leftStrId, /hari tersisa/);
+
+    const leftStrEn = calculateDaysLeftStr(dateStr, new Date(), 'en');
+    assert.match(leftStrEn, /d left/);
   });
 
-  test('calculateBuffTimeRemaining respects the supplied clock', () => {
+  test('calculateBuffTimeRemaining supports Indonesian and English translations', () => {
     const now = new Date('2026-11-20T00:00:00.000Z');
+
+    // English
     assert.strictEqual(
-      calculateBuffTimeRemaining('2026-11-22T04:00:00.000Z', now),
+      calculateBuffTimeRemaining('2026-11-22T04:00:00.000Z', now, 'en'),
       '2d 4h left',
     );
     assert.strictEqual(
-      calculateBuffTimeRemaining('2026-11-19T00:00:00.000Z', now),
+      calculateBuffTimeRemaining('2026-11-19T00:00:00.000Z', now, 'en'),
       'Expired',
+    );
+
+    // Indonesian
+    assert.strictEqual(
+      calculateBuffTimeRemaining('2026-11-22T04:00:00.000Z', now, 'id'),
+      '2h 4j tersisa',
+    );
+    assert.strictEqual(
+      calculateBuffTimeRemaining('2026-11-19T00:00:00.000Z', now, 'id'),
+      'Kedaluwarsa',
     );
   });
 

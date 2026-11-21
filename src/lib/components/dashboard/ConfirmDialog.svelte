@@ -2,16 +2,18 @@
   /**
    * ConfirmDialog Component
    * macOS-styled confirmation & alert modal dialog replacing browser native confirm() and alert().
+   * Supports reactive i18n translations.
    */
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
   import { WarningCircleIcon as WarningCircle, InfoIcon as Info } from "phosphor-svelte";
+  import { t } from "$lib/i18n/index.svelte.js";
 
   let {
     open = $bindable(false),
-    title = "Confirm Action",
-    description = "Are you sure you want to proceed?",
-    confirmText = "Confirm",
+    title = "",
+    description = "",
+    confirmText = "",
     confirmVariant = "destructive",
     isAlert = false,
     onConfirm = () => {},
@@ -26,6 +28,10 @@
     onConfirm?: () => void;
     onCancel?: () => void;
   } = $props();
+
+  let resolvedTitle = $derived(title || t('common.confirmAction'));
+  let resolvedDescription = $derived(description || t('common.proceedConfirm'));
+  let resolvedConfirmText = $derived(confirmText || (isAlert ? t('common.ok') : t('common.confirm')));
 
   function handleConfirm() {
     open = false;
@@ -52,9 +58,9 @@
           </div>
         {/if}
         <div class="space-y-1">
-          <Dialog.Title class="text-base font-bold text-foreground">{title}</Dialog.Title>
+          <Dialog.Title class="text-base font-bold text-foreground">{resolvedTitle}</Dialog.Title>
           <Dialog.Description class="text-xs text-muted-foreground leading-relaxed">
-            {description}
+            {resolvedDescription}
           </Dialog.Description>
         </div>
       </div>
@@ -68,7 +74,7 @@
           class="h-8.5 rounded-lg px-3.5 text-xs cursor-pointer"
           onclick={handleCancel}
         >
-          Cancel
+          {t('common.cancel')}
         </Button>
       {/if}
       <Button
@@ -77,7 +83,7 @@
         class="h-8.5 rounded-lg px-4 text-xs font-semibold cursor-pointer"
         onclick={handleConfirm}
       >
-        {confirmText}
+        {resolvedConfirmText}
       </Button>
     </Dialog.Footer>
   </Dialog.Content>

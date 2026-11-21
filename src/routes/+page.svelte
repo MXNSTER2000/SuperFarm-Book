@@ -4,7 +4,7 @@
    *
    * Orchestrates reactive state (Svelte 5 runes), invokes Tauri backend commands,
    * and renders modular dashboard views (TopBar, KpiGrid, AccountsTable, IncomeTable,
-   * ExpensesTable, AccountOperations, AddEntryDialog, ConfirmDialog).
+   * ExpensesTable, AccountOperations, AddEntryDialog, ConfirmDialog) with reactive i18n.
    */
   import { onMount } from "svelte";
   import { api } from "$lib/api.js";
@@ -14,6 +14,7 @@
     getFormattedHeaderDate,
     getTodayDateStr,
   } from "$lib/formatters.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import type {
     Account,
     AccountCategory,
@@ -96,13 +97,13 @@
       });
       if (savedFileName) {
         showAlert(
-          "Export Complete",
-          `Spreadsheet exported successfully:\n\n${savedFileName}`,
+          t("alert.exportCompleteTitle"),
+          t("alert.exportCompleteDesc", { fileName: savedFileName }),
         );
       }
     } catch (err: any) {
       console.error("Export to Excel failed:", err);
-      showAlert("Export Failed", err?.message || String(err));
+      showAlert(t("alert.exportFailedTitle"), err?.message || String(err));
     } finally {
       exporting = false;
     }
@@ -111,9 +112,9 @@
   // Reusable Confirmation & Alert Modal Dialog State
   let confirmDialog = $state({
     open: false,
-    title: "Confirm Action",
-    description: "Are you sure you want to proceed?",
-    confirmText: "Delete",
+    title: "",
+    description: "",
+    confirmText: "",
     confirmVariant: "destructive" as
       | "default"
       | "destructive"
@@ -134,7 +135,7 @@
       open: true,
       title: options.title,
       description: options.description,
-      confirmText: options.confirmText ?? "Delete",
+      confirmText: options.confirmText ?? t("common.delete"),
       confirmVariant: options.confirmVariant ?? "destructive",
       isAlert: false,
       onConfirm: options.onConfirm,
@@ -146,7 +147,7 @@
       open: true,
       title,
       description,
-      confirmText: "OK",
+      confirmText: t("common.ok"),
       confirmVariant: "default",
       isAlert: true,
       onConfirm: () => {},
@@ -316,7 +317,7 @@
       editingItem = null;
       await loadData();
     } catch (err) {
-      showAlert("Error Recording Income", String(err));
+      showAlert(t("alert.createIncomeError"), String(err));
     }
   }
 
@@ -350,23 +351,22 @@
       editingItem = null;
       await loadData();
     } catch (err) {
-      showAlert("Error Updating Income", String(err));
+      showAlert(t("alert.updateIncomeError"), String(err));
     }
   }
 
   function handleDeleteIncome(id: RecordIdLike) {
     requestConfirm({
-      title: "Delete Income Record",
-      description:
-        "Are you sure you want to delete this bits sales entry? This action cannot be undone.",
-      confirmText: "Delete Record",
+      title: t("confirm.deleteIncomeTitle"),
+      description: t("confirm.deleteIncomeDesc"),
+      confirmText: t("confirm.deleteIncomeBtn"),
       confirmVariant: "destructive",
       onConfirm: async () => {
         try {
           await api.deleteIncome(id);
           await loadData();
         } catch (err) {
-          showAlert("Error Deleting Income", String(err));
+          showAlert(t("alert.deleteIncomeError"), String(err));
         }
       },
     });
@@ -390,7 +390,7 @@
       editingItem = null;
       await loadData();
     } catch (err) {
-      showAlert("Error Logging Expense", String(err));
+      showAlert(t("alert.createExpenseError"), String(err));
     }
   }
 
@@ -422,23 +422,22 @@
       editingItem = null;
       await loadData();
     } catch (err) {
-      showAlert("Error Updating Expense", String(err));
+      showAlert(t("alert.updateExpenseError"), String(err));
     }
   }
 
   function handleDeleteExpense(id: RecordIdLike) {
     requestConfirm({
-      title: "Delete Expense Record",
-      description:
-        "Are you sure you want to delete this expense record? This action cannot be undone.",
-      confirmText: "Delete Expense",
+      title: t("confirm.deleteExpenseTitle"),
+      description: t("confirm.deleteExpenseDesc"),
+      confirmText: t("confirm.deleteExpenseBtn"),
       confirmVariant: "destructive",
       onConfirm: async () => {
         try {
           await api.deleteExpense(id);
           await loadData();
         } catch (err) {
-          showAlert("Error Deleting Expense", String(err));
+          showAlert(t("alert.deleteExpenseError"), String(err));
         }
       },
     });
@@ -455,7 +454,7 @@
       addEntryDialogOpen = false;
       await loadData();
     } catch (err) {
-      showAlert("Error Creating Account", String(err));
+      showAlert(t("alert.createAccountError"), String(err));
     }
   }
 
@@ -464,16 +463,15 @@
       await api.updateAccountCategory(id, category);
       await loadData();
     } catch (err) {
-      showAlert("Error Updating Account Category", String(err));
+      showAlert(t("alert.updateCategoryError"), String(err));
     }
   }
 
   function handleDeleteAccount(id: RecordIdLike) {
     requestConfirm({
-      title: "Delete Bot Account",
-      description:
-        "Deleting this bot account will also permanently remove all of its associated buff timers and subscriptions. Continue?",
-      confirmText: "Delete Account",
+      title: t("confirm.deleteAccountTitle"),
+      description: t("confirm.deleteAccountDesc"),
+      confirmText: t("confirm.deleteAccountBtn"),
       confirmVariant: "destructive",
       onConfirm: async () => {
         try {
@@ -484,7 +482,7 @@
           }
           await loadData();
         } catch (err) {
-          showAlert("Error Deleting Account", String(err));
+          showAlert(t("alert.deleteAccountError"), String(err));
         }
       },
     });
@@ -512,8 +510,8 @@
       } else {
         if (!data.customExpiry) {
           showAlert(
-            "Expiry Date Required",
-            "Please choose an expiry date for a custom-period buff.",
+            t("alert.expiryRequiredTitle"),
+            t("alert.expiryRequiredDesc"),
           );
           return;
         }
@@ -530,7 +528,7 @@
       });
       await loadData();
     } catch (err) {
-      showAlert("Error Provisioning Buff", String(err));
+      showAlert(t("alert.createBuffError"), String(err));
     }
   }
 
@@ -545,23 +543,22 @@
       await api.updateBuff(data);
       await loadData();
     } catch (err) {
-      showAlert("Error Updating Buff", String(err));
+      showAlert(t("alert.updateBuffError"), String(err));
     }
   }
 
   function handleDeleteBuff(id: RecordIdLike) {
     requestConfirm({
-      title: "Delete Buff Timer",
-      description:
-        "Are you sure you want to remove this buff timer? This action cannot be undone.",
-      confirmText: "Delete Buff",
+      title: t("confirm.deleteBuffTitle"),
+      description: t("confirm.deleteBuffDesc"),
+      confirmText: t("confirm.deleteBuffBtn"),
       confirmVariant: "destructive",
       onConfirm: async () => {
         try {
           await api.deleteBuff(id);
           await loadData();
         } catch (err) {
-          showAlert("Error Deleting Buff", String(err));
+          showAlert(t("alert.deleteBuffError"), String(err));
         }
       },
     });
@@ -584,23 +581,22 @@
       });
       await loadData();
     } catch (err) {
-      showAlert("Error Updating Subscription", String(err));
+      showAlert(t("alert.createSubError"), String(err));
     }
   }
 
   function handleDeleteSubscription(id: RecordIdLike) {
     requestConfirm({
-      title: "Remove Subscription",
-      description:
-        "Are you sure you want to remove this subscription record? This action cannot be undone.",
-      confirmText: "Remove Subscription",
+      title: t("confirm.deleteSubTitle"),
+      description: t("confirm.deleteSubDesc"),
+      confirmText: t("confirm.deleteSubBtn"),
       confirmVariant: "destructive",
       onConfirm: async () => {
         try {
           await api.deleteSubscription(id);
           await loadData();
         } catch (err) {
-          showAlert("Error Removing Subscription", String(err));
+          showAlert(t("alert.deleteSubError"), String(err));
         }
       },
     });
@@ -626,15 +622,15 @@
 <div
   class="min-h-screen bg-background text-foreground flex flex-col font-sans select-none"
 >
-  <!-- 1. TOP WINDOW BAR (Traffic lights, Brand, Game Selector Dropdown on Right) -->
+  <!-- 1. TOP WINDOW BAR (Brand, Game Selector, DB Status, Language Switcher, Theme Toggle) -->
   <TopBar
     {loading}
     bind:selectedGame
     onRefresh={loadData}
     onAddGame={() =>
       showAlert(
-        "Game Integrations",
-        "More games can be added and configured via game settings.",
+        t("topbar.gameAlertTitle"),
+        t("topbar.gameAlertDesc"),
       )}
   />
 
@@ -646,21 +642,21 @@
       <div
         class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
       >
-        <span>Failed to load dashboard data: {loadError}</span>
+        <span>{t("toolbar.failedLoad", { error: loadError })}</span>
         <Button
           size="sm"
           variant="outline"
           class="h-8 text-xs cursor-pointer self-start sm:self-auto"
           onclick={loadData}
         >
-          Retry
+          {t("common.retry")}
         </Button>
       </div>
     {/if}
 
-    <!-- DASHBOARD OVERVIEW (Screens 1, 2 & 3) -->
+    <!-- DASHBOARD OVERVIEW -->
     <div class="space-y-6">
-      <!-- Page Title & Timezone context -->
+      <!-- Page Title & Localized Date context -->
       <div>
         <h2
           class="text-2xl sm:text-3xl font-bold tracking-tight text-foreground"
@@ -668,7 +664,7 @@
           Dashboard
         </h2>
         <p class="text-xs sm:text-sm text-muted-foreground">
-          {getFormattedHeaderDate()} ({selectedGame.name})
+          {getFormattedHeaderDate(nowTick, i18n.current)} ({selectedGame.name})
         </p>
       </div>
 
@@ -696,15 +692,15 @@
             >
               <Tabs.Trigger value="income" class="text-xs px-3 py-1 gap-1.5 flex items-center">
                 <Coins class="w-3.5 h-3.5" />
-                <span>Income</span>
+                <span>{t("tabs.income")}</span>
               </Tabs.Trigger>
               <Tabs.Trigger value="expenses" class="text-xs px-3 py-1 gap-1.5 flex items-center">
                 <Receipt class="w-3.5 h-3.5" />
-                <span>Expenses</span>
+                <span>{t("tabs.expenses")}</span>
               </Tabs.Trigger>
               <Tabs.Trigger value="accounts" class="text-xs px-3 py-1 gap-1.5 flex items-center">
                 <Bot class="w-3.5 h-3.5" />
-                <span>Accounts</span>
+                <span>{t("tabs.accounts")}</span>
                 <Badge
                   variant="secondary"
                   class="ml-0.5 h-4 px-1.5 text-[10px] font-semibold rounded"
@@ -721,7 +717,7 @@
                   class="w-3.5 h-3.5 absolute left-3 top-2.5 text-muted-foreground pointer-events-none"
                 />
                 <Input
-                  placeholder="Search items..."
+                  placeholder={t("common.searchPlaceholder")}
                   bind:value={searchQuery}
                   class="h-8.5 pl-8 text-xs bg-muted/40 rounded-lg border-border"
                 />
@@ -741,12 +737,12 @@
                       aria-label="Export to Excel"
                     >
                       <FileXls class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                      <span>{exporting ? "Exporting..." : "Export Excel"}</span>
+                      <span>{exporting ? t("toolbar.exporting") : t("toolbar.exportExcel")}</span>
                     </Button>
                   {/snippet}
                 </Tooltip.Trigger>
                 <Tooltip.Content side="top">
-                  Export complete financial report and bot records to Excel (.xlsx)
+                  {t("toolbar.exportTooltip")}
                 </Tooltip.Content>
               </Tooltip.Root>
 
@@ -756,12 +752,12 @@
                 onclick={openAddEntryModal}
               >
                 <Plus class="w-3.5 h-3.5" />
-                <span>+ Add Entry</span>
+                <span>{t("toolbar.addEntry")}</span>
               </Button>
             </div>
           </div>
 
-          <!-- Tab 1: Accounts (Screen 1 - No Status Column & No Bot Duration!) -->
+          <!-- Tab 1: Accounts -->
           <Tabs.Content value="accounts" class="m-0 focus-visible:outline-none">
             <AccountsTable
               accounts={filteredAccounts}
@@ -774,7 +770,7 @@
             />
           </Tabs.Content>
 
-          <!-- Tab 2: Income Ledger (Screen 2) -->
+          <!-- Tab 2: Income Ledger -->
           <Tabs.Content value="income" class="m-0 focus-visible:outline-none">
             <IncomeTable
               incomeList={filteredIncome}
@@ -784,7 +780,7 @@
             />
           </Tabs.Content>
 
-          <!-- Tab 3: Expenses Ledger (Screen 3) -->
+          <!-- Tab 3: Expenses Ledger -->
           <Tabs.Content value="expenses" class="m-0 focus-visible:outline-none">
             <ExpensesTable
               expenseList={filteredExpenses}
@@ -829,7 +825,7 @@
     />
   {/if}
 
-  <!-- 5. CONFIRMATION & ALERT MODAL DIALOG (Replacing browser alert() and confirm()) -->
+  <!-- 5. CONFIRMATION & ALERT MODAL DIALOG -->
   <ConfirmDialog
     bind:open={confirmDialog.open}
     title={confirmDialog.title}

@@ -2,7 +2,7 @@
   /**
    * AddEntryDialog Component
    * Modal dialog for creating & editing Income, Expense, or Account entries.
-   * Uses semantic tokens from app.css.
+   * Uses semantic tokens from app.css and reactive i18n translations.
    */
   import * as Dialog from "$lib/components/ui/dialog";
   import { Button } from "$lib/components/ui/button";
@@ -13,6 +13,7 @@
   import { PlusIcon as Plus, PencilSimpleIcon as Pencil } from "phosphor-svelte";
   import CategoryDropdown from "./CategoryDropdown.svelte";
   import { formatIdr, getTodayDateStr } from "$lib/formatters.js";
+  import { t } from "$lib/i18n/index.svelte.js";
   import type {
     Income,
     Expense,
@@ -201,24 +202,20 @@
     <Dialog.Header>
       <Dialog.Title class="text-base font-bold">
         {#if entryType === "income"}
-          {editingItem ? "Edit Bits Income" : "Log Bits Income"}
+          {editingItem ? t('dialog.editIncome') : t('dialog.logIncome')}
         {:else if entryType === "expense"}
-          {editingItem ? "Edit Operational Expense" : "Log Operational Expense"}
+          {editingItem ? t('dialog.editExpense') : t('dialog.logExpense')}
         {:else}
-          Add Bot Account
+          {t('dialog.addAccount')}
         {/if}
       </Dialog.Title>
       <Dialog.Description class="text-xs text-muted-foreground">
         {#if entryType === "income"}
-          {editingItem
-            ? "Update Bits farmed, rate, or session notes"
-            : "Enter Bits farmed (in Millions) and current rate"}
+          {editingItem ? t('dialog.editIncomeDesc') : t('dialog.logIncomeDesc')}
         {:else if entryType === "expense"}
-          {editingItem
-            ? "Update expense description, amount, or date"
-            : "Record electricity, proxy, license, or booster costs"}
+          {editingItem ? t('dialog.editExpenseDesc') : t('dialog.logExpenseDesc')}
         {:else}
-          Register a new bot farming character profile
+          {t('dialog.addAccountDesc')}
         {/if}
       </Dialog.Description>
     </Dialog.Header>
@@ -227,16 +224,18 @@
       <div class="space-y-4 py-2">
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1">
-            <Label for="modal-bits">Bits (in Millions)</Label>
+            <Label for="modal-bits">{t('dialog.bitsMillions')}</Label>
             <Input id="modal-bits" type="number" step="any" bind:value={quickBitsM} class="font-mono" />
           </div>
           <div class="space-y-1">
-            <Label for="modal-rate">Rate / 1M (IDR) <span class="text-muted-foreground font-normal text-[11px]">(Optional)</span></Label>
+            <Label for="modal-rate">
+              {t('dialog.ratePerMillion')} <span class="text-muted-foreground font-normal text-[11px]">({t('common.optional')})</span>
+            </Label>
             <Input
               id="modal-rate"
               type="number"
               step="100"
-              placeholder={lastUsedRate ? `e.g. ${lastUsedRate} (optional)` : "Optional"}
+              placeholder={lastUsedRate ? t('dialog.ratePlaceholder', { rate: lastUsedRate }) : t('common.optional')}
               bind:value={quickRate}
               class="font-mono"
             />
@@ -244,91 +243,93 @@
         </div>
 
         <div class="p-2.5 rounded-lg bg-muted border border-border flex items-center justify-between">
-          <span class="text-xs font-medium text-muted-foreground uppercase">Estimated Value:</span>
+          <span class="text-xs font-medium text-muted-foreground uppercase">{t('dialog.estimatedValue')}</span>
           {#if derivedIncomeIdr !== null}
             <span class="text-sm font-bold font-mono text-primary">{formatIdr(derivedIncomeIdr)}</span>
           {:else}
             <div class="flex items-center gap-2 font-mono">
               <span class="text-xs font-semibold text-muted-foreground">Rp 0</span>
-              <Badge variant="outline" class="h-4.5 px-1.5 text-[10px] font-semibold text-muted-foreground bg-card rounded border-border">Unsold</Badge>
+              <Badge variant="outline" class="h-4.5 px-1.5 text-[10px] font-semibold text-muted-foreground bg-card rounded border-border">
+                {t('income.unsold')}
+              </Badge>
             </div>
           {/if}
         </div>
 
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1">
-            <Label for="modal-date">Date</Label>
+            <Label for="modal-date">{t('dialog.date')}</Label>
             <DatePicker id="modal-date" bind:value={quickIncomeDate} />
           </div>
           <div class="space-y-1">
-            <Label for="modal-session">Session / Client</Label>
-            <Input id="modal-session" placeholder="e.g. Morning Grind" bind:value={quickIncomeSession} />
+            <Label for="modal-session">{t('dialog.sessionLabel')}</Label>
+            <Input id="modal-session" placeholder={t('dialog.sessionPlaceholder')} bind:value={quickIncomeSession} />
           </div>
         </div>
 
         <div class="space-y-1">
-          <Label for="modal-notes">Notes (Optional)</Label>
-          <Input id="modal-notes" placeholder="Additional details..." bind:value={quickIncomeNotes} />
+          <Label for="modal-notes">{t('dialog.notesOptional')}</Label>
+          <Input id="modal-notes" placeholder={t('dialog.notesPlaceholder')} bind:value={quickIncomeNotes} />
         </div>
       </div>
 
       <Dialog.Footer class="gap-2 sm:gap-0">
-        <Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
+        <Button variant="outline" onclick={() => (open = false)}>{t('common.cancel')}</Button>
         <Button onclick={submitIncome} class="gap-1.5 cursor-pointer">
           {#if editingItem}
-            <Pencil class="w-4 h-4" /> Update Income
+            <Pencil class="w-4 h-4" /> {t('dialog.updateIncome')}
           {:else}
-            <Plus class="w-4 h-4" /> Save Income
+            <Plus class="w-4 h-4" /> {t('dialog.saveIncome')}
           {/if}
         </Button>
       </Dialog.Footer>
     {:else if entryType === "expense"}
       <div class="space-y-4 py-2">
         <div class="space-y-1">
-          <Label for="modal-exp-label">Expense Description</Label>
+          <Label for="modal-exp-label">{t('dialog.expenseLabel')}</Label>
           <Input
             id="modal-exp-label"
-            placeholder="e.g. Korea Premium Proxy, Electricity, VIP License"
+            placeholder={t('dialog.expensePlaceholder')}
             bind:value={quickExpenseLabel}
           />
         </div>
 
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1">
-            <Label for="modal-exp-amount">Amount (IDR)</Label>
+            <Label for="modal-exp-amount">{t('dialog.amountIdr')}</Label>
             <Input id="modal-exp-amount" type="number" step="5000" bind:value={quickExpenseAmount} class="font-mono" />
           </div>
           <div class="space-y-1">
-            <Label for="modal-exp-date">Date</Label>
+            <Label for="modal-exp-date">{t('dialog.date')}</Label>
             <DatePicker id="modal-exp-date" bind:value={quickExpenseDate} />
           </div>
         </div>
 
         <div class="space-y-1">
-          <Label for="modal-exp-notes">Notes (Optional)</Label>
-          <Input id="modal-exp-notes" placeholder="Invoice # or details..." bind:value={quickExpenseNotes} />
+          <Label for="modal-exp-notes">{t('dialog.notesOptional')}</Label>
+          <Input id="modal-exp-notes" placeholder={t('dialog.expenseNotesPlaceholder')} bind:value={quickExpenseNotes} />
         </div>
       </div>
 
       <Dialog.Footer class="gap-2 sm:gap-0">
-        <Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
+        <Button variant="outline" onclick={() => (open = false)}>{t('common.cancel')}</Button>
         <Button variant="destructive" onclick={submitExpense} class="gap-1.5 cursor-pointer">
           {#if editingItem}
-            <Pencil class="w-4 h-4" /> Update Expense
+            <Pencil class="w-4 h-4" /> {t('dialog.updateExpense')}
           {:else}
-            <Plus class="w-4 h-4" /> Save Expense
+            <Plus class="w-4 h-4" /> {t('dialog.saveExpense')}
           {/if}
         </Button>
       </Dialog.Footer>
     {:else}
       <div class="space-y-4 py-2">
         <div class="space-y-1">
-          <Label for="modal-acc-name">Account / Bot Name</Label>
-          <Input id="modal-acc-name" placeholder="e.g. Bot-02" bind:value={newAccountName} />
+          <Label for="modal-acc-name">{t('dialog.accountName')}</Label>
+          <Input id="modal-acc-name" placeholder={t('dialog.accountNamePlaceholder')} bind:value={newAccountName} />
         </div>
 
         <div class="space-y-1">
-          <Label for="modal-acc-category">Category</Label>
+          <Label for="modal-acc-category">{t('dialog.category')}</Label>
           <CategoryDropdown
             fullWidth
             value={newAccountCategory}
@@ -337,15 +338,15 @@
         </div>
 
         <div class="space-y-1">
-          <Label for="modal-acc-notes">Role / Server Notes</Label>
-          <Input id="modal-acc-notes" placeholder="Secondary · Lv. 92 (Asia/Jakarta)" bind:value={newAccountNotes} />
+          <Label for="modal-acc-notes">{t('dialog.accountNotes')}</Label>
+          <Input id="modal-acc-notes" placeholder={t('dialog.accountNotesPlaceholder')} bind:value={newAccountNotes} />
         </div>
       </div>
 
       <Dialog.Footer class="gap-2 sm:gap-0">
-        <Button variant="outline" onclick={() => (open = false)}>Cancel</Button>
+        <Button variant="outline" onclick={() => (open = false)}>{t('common.cancel')}</Button>
         <Button onclick={submitAccount} class="gap-1.5 cursor-pointer">
-          <Plus class="w-4 h-4" /> Add Account
+          <Plus class="w-4 h-4" /> {t('dialog.saveAccount')}
         </Button>
       </Dialog.Footer>
     {/if}

@@ -5,11 +5,12 @@
   import { CalendarBlank } from "phosphor-svelte";
   import { parseDate, type DateValue, today, getLocalTimeZone } from "@internationalized/date";
   import { cn } from "$lib/utils.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
 
   let {
     id = undefined,
     value = $bindable(""),
-    placeholder = "Select date",
+    placeholder = "",
     disabled = false,
     class: className = "",
   }: {
@@ -62,7 +63,8 @@
         const month = parseInt(parts[1], 10) - 1;
         const day = parseInt(parts[2], 10);
         const d = new Date(year, month, day);
-        return d.toLocaleDateString("id-ID", {
+        const dateLocale = i18n.current === "id" ? "id-ID" : "en-GB";
+        return d.toLocaleDateString(dateLocale, {
           day: "numeric",
           month: "short",
           year: "numeric",
@@ -73,6 +75,8 @@
       return value;
     }
   });
+
+  let resolvedPlaceholder = $derived(placeholder || t('datePicker.selectDate'));
 </script>
 
 <Popover.Root bind:open>
@@ -89,7 +93,7 @@
   >
     <CalendarBlank class="size-3.5 mr-2 shrink-0 text-muted-foreground" />
     <span class="truncate">
-      {formattedDisplay ?? placeholder}
+      {formattedDisplay ?? resolvedPlaceholder}
     </span>
   </Popover.Trigger>
   <Popover.Content
@@ -101,6 +105,7 @@
       type="single"
       value={calendarValue}
       onValueChange={handleSelect}
+      locale={i18n.current === "id" ? "id-ID" : "en-US"}
       class="border-0 shadow-none"
     />
     <div class="px-3 pb-3 pt-1 border-t border-border flex items-center justify-between text-xs">
@@ -109,14 +114,14 @@
         onclick={handleClear}
         class="text-muted-foreground hover:text-foreground text-[11px] font-medium transition-colors cursor-pointer"
       >
-        Clear
+        {t('datePicker.clear')}
       </button>
       <button
         type="button"
         onclick={handleSelectToday}
         class="text-primary hover:underline text-[11px] font-medium transition-colors cursor-pointer"
       >
-        Today
+        {t('datePicker.today')}
       </button>
     </div>
   </Popover.Content>

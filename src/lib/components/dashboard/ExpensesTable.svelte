@@ -2,12 +2,14 @@
   /**
    * ExpensesTable Component
    * Displays all recorded operational costs, licenses, proxy, and electricity bills.
+   * Uses semantic tokens from app.css and reactive i18n translations.
    */
   import * as Table from "$lib/components/ui/table";
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
   import { Button } from "$lib/components/ui/button";
   import { ReceiptIcon as Receipt, TrashIcon as Trash2, PencilSimpleIcon as Pencil } from "phosphor-svelte";
   import { formatIdr } from "$lib/formatters.js";
+  import { t } from "$lib/i18n/index.svelte.js";
   import type { Expense, RecordIdLike } from "$lib/types.js";
 
   let {
@@ -26,18 +28,18 @@
 {#if expenseList.length === 0}
   <div class="text-center py-12 text-muted-foreground space-y-2">
     <Receipt class="w-8 h-8 mx-auto text-muted-foreground/30" />
-    <p class="text-sm">No expenses logged yet. Click "+ Add Entry" to record expenses.</p>
+    <p class="text-sm">{t('expenses.empty')}</p>
   </div>
 {:else}
   <div class="overflow-x-auto">
     <Table.Root>
       <Table.Header>
         <Table.Row class="bg-muted/30 hover:bg-muted/30">
-          <Table.Head class="w-36 text-xs font-semibold">DATE</Table.Head>
-          <Table.Head class="text-xs font-semibold">EXPENSE / SERVICE</Table.Head>
-          <Table.Head class="w-52 text-xs font-semibold">NOTES / CATEGORY</Table.Head>
-          <Table.Head class="w-44 text-right text-xs font-semibold">AMOUNT (IDR)</Table.Head>
-          <Table.Head class="text-right w-24 text-xs font-semibold">ACTIONS</Table.Head>
+          <Table.Head class="w-36 text-xs font-semibold">{t('expenses.thDate')}</Table.Head>
+          <Table.Head class="text-xs font-semibold">{t('expenses.thService')}</Table.Head>
+          <Table.Head class="w-52 text-xs font-semibold">{t('expenses.thCategory')}</Table.Head>
+          <Table.Head class="w-44 text-right text-xs font-semibold">{t('expenses.thAmount')}</Table.Head>
+          <Table.Head class="text-right w-24 text-xs font-semibold">{t('expenses.thActions')}</Table.Head>
         </Table.Row>
       </Table.Header>
       <Table.Body>
@@ -71,7 +73,7 @@
                     {/snippet}
                   </Tooltip.Trigger>
                   <Tooltip.Content side="top">
-                    Edit expense record
+                    {t('expenses.editTooltip')}
                   </Tooltip.Content>
                 </Tooltip.Root>
 
@@ -91,7 +93,7 @@
                     {/snippet}
                   </Tooltip.Trigger>
                   <Tooltip.Content side="top">
-                    Delete expense record
+                    {t('expenses.deleteTooltip')}
                   </Tooltip.Content>
                 </Tooltip.Root>
               </div>
@@ -104,10 +106,10 @@
 
   <div class="p-4 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
     <div>
-      Showing 1-{expenseList.length} expenses logged
+      {t('expenses.showing', { count: expenseList.length })}
     </div>
     <div class="font-mono font-semibold text-destructive">
-      Total: {formatIdr(totalExpensesIdr)}
+      {t('expenses.total', { total: formatIdr(totalExpensesIdr) })}
     </div>
   </div>
 {/if}

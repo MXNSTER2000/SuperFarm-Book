@@ -2,7 +2,7 @@
   /**
    * IncomeTable Component
    * Displays history of bits farmed and sold in Indonesian Rupiah.
-   * Uses semantic tokens from app.css.
+   * Uses semantic tokens from app.css and reactive i18n translations.
    */
   import * as Table from "$lib/components/ui/table";
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
@@ -10,6 +10,7 @@
   import { Badge } from "$lib/components/ui/badge";
   import { CoinsIcon as Coins, TrashIcon as Trash2, PencilSimpleIcon as Pencil } from "phosphor-svelte";
   import { formatIdr, formatBits } from "$lib/formatters.js";
+  import { i18n, t } from "$lib/i18n/index.svelte.js";
   import type { Income, RecordIdLike } from "$lib/types.js";
 
   let {
@@ -28,19 +29,19 @@
 {#if incomeList.length === 0}
   <div class="text-center py-12 text-muted-foreground space-y-2">
     <Coins class="w-8 h-8 mx-auto text-muted-foreground/30" />
-    <p class="text-sm">No sales records logged yet. Click "+ Add Entry" to record income.</p>
+    <p class="text-sm">{t('income.empty')}</p>
   </div>
 {:else}
   <div class="overflow-x-auto">
     <Table.Root>
       <Table.Header>
         <Table.Row class="bg-muted/40 hover:bg-muted/40">
-          <Table.Head class="w-36 text-xs font-semibold">DATE</Table.Head>
-          <Table.Head class="text-xs font-semibold">SESSION / BUYER</Table.Head>
-          <Table.Head class="w-44 text-right text-xs font-semibold">BITS FARMED</Table.Head>
-          <Table.Head class="w-36 text-right text-xs font-semibold">RATE / 1M</Table.Head>
-          <Table.Head class="w-44 text-right text-xs font-semibold">AMOUNT (IDR)</Table.Head>
-          <Table.Head class="text-right w-24 text-xs font-semibold">ACTIONS</Table.Head>
+          <Table.Head class="w-36 text-xs font-semibold">{t('income.thDate')}</Table.Head>
+          <Table.Head class="text-xs font-semibold">{t('income.thSession')}</Table.Head>
+          <Table.Head class="w-44 text-right text-xs font-semibold">{t('income.thBits')}</Table.Head>
+          <Table.Head class="w-36 text-right text-xs font-semibold">{t('income.thRate')}</Table.Head>
+          <Table.Head class="w-44 text-right text-xs font-semibold">{t('income.thAmount')}</Table.Head>
+          <Table.Head class="text-right w-24 text-xs font-semibold">{t('income.thActions')}</Table.Head>
         </Table.Row>
       </Table.Header>
       <Table.Body>
@@ -54,7 +55,7 @@
               {/if}
             </Table.Cell>
             <Table.Cell class="text-right font-mono font-semibold text-xs text-primary">
-              {formatBits(inc.bits)}
+              {formatBits(inc.bits, i18n.current)}
             </Table.Cell>
             <Table.Cell class="text-right font-mono text-xs text-muted-foreground">
               {#if inc.rate_per_million && inc.rate_per_million > 0}
@@ -64,12 +65,14 @@
                   <Tooltip.Trigger>
                     {#snippet child({ props })}
                       <div {...props} class="inline-flex">
-                        <Badge variant="outline" class="h-4.5 px-1.5 text-[10px] font-medium bg-muted text-muted-foreground border-border rounded cursor-help">Unsold</Badge>
+                        <Badge variant="outline" class="h-4.5 px-1.5 text-[10px] font-medium bg-muted text-muted-foreground border-border rounded cursor-help">
+                          {t('income.unsold')}
+                        </Badge>
                       </div>
                     {/snippet}
                   </Tooltip.Trigger>
                   <Tooltip.Content side="top">
-                    Bits held in storage; not yet converted to cash
+                    {t('income.unsoldTooltip')}
                   </Tooltip.Content>
                 </Tooltip.Root>
               {/if}
@@ -99,7 +102,7 @@
                     {/snippet}
                   </Tooltip.Trigger>
                   <Tooltip.Content side="top">
-                    Edit income record
+                    {t('income.editTooltip')}
                   </Tooltip.Content>
                 </Tooltip.Root>
 
@@ -119,7 +122,7 @@
                     {/snippet}
                   </Tooltip.Trigger>
                   <Tooltip.Content side="top">
-                    Delete income record
+                    {t('income.deleteTooltip')}
                   </Tooltip.Content>
                 </Tooltip.Root>
               </div>
@@ -132,10 +135,10 @@
 
   <div class="p-4 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
     <div>
-      Showing 1-{incomeList.length} sales logged
+      {t('income.showing', { count: incomeList.length })}
     </div>
     <div class="font-mono font-semibold text-foreground">
-      Total: {formatIdr(totalIncomeIdr)}
+      {t('income.total', { total: formatIdr(totalIncomeIdr) })}
     </div>
   </div>
 {/if}
