@@ -5,6 +5,7 @@
    * Uses semantic tokens from app.css.
    */
   import * as Table from "$lib/components/ui/table";
+  import * as Tooltip from "$lib/components/ui/tooltip/index.js";
   import { Button } from "$lib/components/ui/button";
   import { Badge } from "$lib/components/ui/badge";
   import { CoinsIcon as Coins, TrashIcon as Trash2, PencilSimpleIcon as Pencil } from "phosphor-svelte";
@@ -59,7 +60,18 @@
               {#if inc.rate_per_million && inc.rate_per_million > 0}
                 {formatIdr(inc.rate_per_million)}
               {:else}
-                <Badge variant="outline" class="h-4.5 px-1.5 text-[10px] font-medium bg-muted text-muted-foreground border-border rounded">Unsold</Badge>
+                <Tooltip.Root>
+                  <Tooltip.Trigger>
+                    {#snippet child({ props })}
+                      <div {...props} class="inline-flex">
+                        <Badge variant="outline" class="h-4.5 px-1.5 text-[10px] font-medium bg-muted text-muted-foreground border-border rounded cursor-help">Unsold</Badge>
+                      </div>
+                    {/snippet}
+                  </Tooltip.Trigger>
+                  <Tooltip.Content side="top">
+                    Bits held in storage; not yet converted to cash
+                  </Tooltip.Content>
+                </Tooltip.Root>
               {/if}
             </Table.Cell>
             <Table.Cell class="text-right font-mono font-bold text-xs text-foreground">
@@ -71,24 +83,45 @@
             </Table.Cell>
             <Table.Cell class="text-right">
               <div class="flex items-center justify-end gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  class="h-7 w-7 text-muted-foreground hover:text-foreground rounded-md cursor-pointer"
-                  onclick={() => onEditIncome(inc)}
-                  title="Edit Income"
-                >
-                  <Pencil class="w-3.5 h-3.5" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  class="h-7 w-7 text-muted-foreground hover:text-destructive rounded-md cursor-pointer"
-                  onclick={() => onDeleteIncome(inc.id)}
-                  title="Delete Income"
-                >
-                  <Trash2 class="w-3.5 h-3.5" />
-                </Button>
+                <Tooltip.Root>
+                  <Tooltip.Trigger>
+                    {#snippet child({ props })}
+                      <Button
+                        {...props}
+                        variant="ghost"
+                        size="icon"
+                        class="h-7 w-7 text-muted-foreground hover:text-foreground rounded-md cursor-pointer"
+                        onclick={() => onEditIncome(inc)}
+                        aria-label="Edit income record"
+                      >
+                        <Pencil class="w-3.5 h-3.5" />
+                      </Button>
+                    {/snippet}
+                  </Tooltip.Trigger>
+                  <Tooltip.Content side="top">
+                    Edit income record
+                  </Tooltip.Content>
+                </Tooltip.Root>
+
+                <Tooltip.Root>
+                  <Tooltip.Trigger>
+                    {#snippet child({ props })}
+                      <Button
+                        {...props}
+                        variant="ghost"
+                        size="icon"
+                        class="h-7 w-7 text-muted-foreground hover:text-destructive rounded-md cursor-pointer"
+                        onclick={() => onDeleteIncome(inc.id)}
+                        aria-label="Delete income record"
+                      >
+                        <Trash2 class="w-3.5 h-3.5" />
+                      </Button>
+                    {/snippet}
+                  </Tooltip.Trigger>
+                  <Tooltip.Content side="top">
+                    Delete income record
+                  </Tooltip.Content>
+                </Tooltip.Root>
               </div>
             </Table.Cell>
           </Table.Row>

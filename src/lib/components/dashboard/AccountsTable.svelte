@@ -6,6 +6,7 @@
    */
   import * as Table from "$lib/components/ui/table";
   import * as Select from "$lib/components/ui/select/index.js";
+  import * as Tooltip from "$lib/components/ui/tooltip/index.js";
   import { Button } from "$lib/components/ui/button";
   import { Badge } from "$lib/components/ui/badge";
   import { RobotIcon as Bot, TrashIcon as Trash2 } from "phosphor-svelte";
@@ -16,6 +17,7 @@
     isExpiringSoon,
     isExpired,
     toRecordKey,
+    formatIdr,
   } from "$lib/formatters.js";
   import type {
     Account,
@@ -195,18 +197,33 @@
                   {#each accBuffs as buff}
                     {@const exp = isExpired(buff.expires_at, now)}
                     {@const soon = isExpiringSoon(buff.expires_at, now)}
-                    <Badge
-                      variant="outline"
-                      class={`text-[11px] font-medium gap-1 rounded-md ${
-                        exp
-                          ? "bg-destructive/10 text-destructive border-destructive/20"
-                          : soon
-                            ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
-                            : "bg-primary/10 text-primary border-primary/20"
-                      }`}
-                    >
-                      {buff.name} · {calculateBuffTimeRemaining(buff.expires_at, now)}
-                    </Badge>
+                    <Tooltip.Root>
+                      <Tooltip.Trigger>
+                        {#snippet child({ props })}
+                          <div {...props} class="inline-flex">
+                            <Badge
+                              variant="outline"
+                              class={`text-[11px] font-medium gap-1 rounded-md cursor-help ${
+                                exp
+                                  ? "bg-destructive/10 text-destructive border-destructive/20"
+                                  : soon
+                                    ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                                    : "bg-primary/10 text-primary border-primary/20"
+                              }`}
+                            >
+                              {buff.name} · {calculateBuffTimeRemaining(buff.expires_at, now)}
+                            </Badge>
+                          </div>
+                        {/snippet}
+                      </Tooltip.Trigger>
+                      <Tooltip.Content side="top" class="text-xs">
+                        <p class="font-semibold text-foreground">{buff.name} ({buff.period || "custom"})</p>
+                        <p class="text-[10.5px] text-muted-foreground">Expires: {buff.expires_at}</p>
+                        {#if buff.cost_idr}
+                          <p class="text-[10.5px] text-muted-foreground">Cost: {formatIdr(buff.cost_idr)}</p>
+                        {/if}
+                      </Tooltip.Content>
+                    </Tooltip.Root>
                   {/each}
                 {/if}
               </div>
@@ -214,37 +231,81 @@
 
             <!-- Cell 4: Subscription / License -->
             <Table.Cell>
-              <div class="space-y-0.5">
-                <div class="text-xs font-medium text-foreground">
-                  {accSub ? accSub.name : "Free Tier (Unlicensed)"}
+              {#if accSub}
+                <Tooltip.Root>
+                  <Tooltip.Trigger>
+                    {#snippet child({ props })}
+                      <div {...props} class="space-y-0.5 cursor-help">
+                        <div class="text-xs font-medium text-foreground hover:text-primary transition-colors">
+                          {accSub.name}
+                        </div>
+                        <div class="text-[11px] text-muted-foreground">
+                          Renews {accSub.end_date} ({calculateDaysLeft(accSub.end_date, now)}d left)
+                        </div>
+                      </div>
+                    {/snippet}
+                  </Tooltip.Trigger>
+                  <Tooltip.Content side="top" class="text-xs">
+                    <p class="font-semibold text-foreground">License: {accSub.name}</p>
+                    <p class="text-[10.5px] text-muted-foreground">Start: {accSub.start_date} · Renews: {accSub.end_date}</p>
+                    {#if accSub.cost_idr}
+                      <p class="text-[10.5px] text-muted-foreground">Renewal fee: {formatIdr(accSub.cost_idr)}</p>
+                    {/if}
+                  </Tooltip.Content>
+                </Tooltip.Root>
+              {:else}
+                <div class="space-y-0.5">
+                  <div class="text-xs font-medium text-muted-foreground">
+                    Free Tier (Unlicensed)
+                  </div>
+                  <div class="text-[11px] text-muted-foreground/80">
+                    Storage mule only
+                  </div>
                 </div>
-                <div class="text-[11px] text-muted-foreground">
-                  {accSub
-                    ? `Renews ${accSub.end_date} (${calculateDaysLeft(accSub.end_date, now)}d left)`
-                    : "Storage mule only"}
-                </div>
-              </div>
+              {/if}
             </Table.Cell>
 
             <!-- Cell 5: Actions -->
             <Table.Cell class="text-right">
               <div class="flex items-center justify-end gap-1">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  class="h-7 px-2.5 text-xs text-primary border-border rounded-md font-medium cursor-pointer hover:bg-primary/10"
-                  onclick={() => onManageAccount(acc)}
-                >
-                  Manage
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  class="h-7 w-7 text-muted-foreground hover:text-destructive rounded-md cursor-pointer"
-                  onclick={() => onDeleteAccount(acc.id)}
-                >
-                  <Trash2 class="w-3.5 h-3.5" />
-                </Button>
+                <Tooltip.Root>
+                  <Tooltip.Trigger>
+                    {#snippet child({ props })}
+                      <Button
+                        {...props}
+                        variant="outline"
+                        size="sm"
+                        class="h-7 px-2.5 text-xs text-primary border-border rounded-md font-medium cursor-pointer hover:bg-primary/10"
+                        onclick={() => onManageAccount(acc)}
+                      >
+                        Manage
+                      </Button>
+                    {/snippet}
+                  </Tooltip.Trigger>
+                  <Tooltip.Content side="top">
+                    Configure buffs, subscription, and category
+                  </Tooltip.Content>
+                </Tooltip.Root>
+
+                <Tooltip.Root>
+                  <Tooltip.Trigger>
+                    {#snippet child({ props })}
+                      <Button
+                        {...props}
+                        variant="ghost"
+                        size="icon"
+                        class="h-7 w-7 text-muted-foreground hover:text-destructive rounded-md cursor-pointer"
+                        onclick={() => onDeleteAccount(acc.id)}
+                        aria-label="Delete account"
+                      >
+                        <Trash2 class="w-3.5 h-3.5" />
+                      </Button>
+                    {/snippet}
+                  </Tooltip.Trigger>
+                  <Tooltip.Content side="top">
+                    Delete account and all timers
+                  </Tooltip.Content>
+                </Tooltip.Root>
               </div>
             </Table.Cell>
           </Table.Row>

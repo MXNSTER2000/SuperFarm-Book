@@ -4,6 +4,7 @@
    * Displays all recorded operational costs, licenses, proxy, and electricity bills.
    */
   import * as Table from "$lib/components/ui/table";
+  import * as Tooltip from "$lib/components/ui/tooltip/index.js";
   import { Button } from "$lib/components/ui/button";
   import { ReceiptIcon as Receipt, TrashIcon as Trash2, PencilSimpleIcon as Pencil } from "phosphor-svelte";
   import { formatIdr } from "$lib/formatters.js";
@@ -54,24 +55,45 @@
             </Table.Cell>
             <Table.Cell class="text-right">
               <div class="flex items-center justify-end gap-1">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  class="h-7 w-7 text-muted-foreground hover:text-foreground rounded-md cursor-pointer"
-                  onclick={() => onEditExpense(exp)}
-                  title="Edit Expense"
-                >
-                  <Pencil class="w-3.5 h-3.5" />
-                </Button>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  class="h-7 w-7 text-muted-foreground hover:text-destructive rounded-md cursor-pointer"
-                  onclick={() => onDeleteExpense(exp.id)}
-                  title="Delete Expense"
-                >
-                  <Trash2 class="w-3.5 h-3.5" />
-                </Button>
+                <Tooltip.Root>
+                  <Tooltip.Trigger>
+                    {#snippet child({ props })}
+                      <Button
+                        {...props}
+                        variant="ghost"
+                        size="icon"
+                        class="h-7 w-7 text-muted-foreground hover:text-foreground rounded-md cursor-pointer"
+                        onclick={() => onEditExpense(exp)}
+                        aria-label="Edit expense record"
+                      >
+                        <Pencil class="w-3.5 h-3.5" />
+                      </Button>
+                    {/snippet}
+                  </Tooltip.Trigger>
+                  <Tooltip.Content side="top">
+                    Edit expense record
+                  </Tooltip.Content>
+                </Tooltip.Root>
+
+                <Tooltip.Root>
+                  <Tooltip.Trigger>
+                    {#snippet child({ props })}
+                      <Button
+                        {...props}
+                        variant="ghost"
+                        size="icon"
+                        class="h-7 w-7 text-muted-foreground hover:text-destructive rounded-md cursor-pointer"
+                        onclick={() => onDeleteExpense(exp.id)}
+                        aria-label="Delete expense record"
+                      >
+                        <Trash2 class="w-3.5 h-3.5" />
+                      </Button>
+                    {/snippet}
+                  </Tooltip.Trigger>
+                  <Tooltip.Content side="top">
+                    Delete expense record
+                  </Tooltip.Content>
+                </Tooltip.Root>
               </div>
             </Table.Cell>
           </Table.Row>
