@@ -53,5 +53,24 @@ describe('i18n Localization Unit Tests', () => {
 
     assert.strictEqual(idTranslations['category.active'], 'Aktif');
     assert.strictEqual(enTranslations['category.active'], 'Active');
+
+    assert.strictEqual(idTranslations['pagination.previous'], 'Sebelumnya');
+    assert.strictEqual(enTranslations['pagination.previous'], 'Previous');
+    assert.strictEqual(idTranslations['pagination.next'], 'Selanjutnya');
+    assert.strictEqual(enTranslations['pagination.next'], 'Next');
+  });
+
+  test('Pagination parameter interpolation works correctly', () => {
+    const templateShowing = idTranslations['pagination.showing'];
+    assert.ok(templateShowing.includes('{from}'));
+    assert.ok(templateShowing.includes('{to}'));
+    assert.ok(templateShowing.includes('{total}'));
+
+    const replaced = templateShowing
+      .replace(new RegExp('\\{from\\}', 'g'), '1')
+      .replace(new RegExp('\\{to\\}', 'g'), '25')
+      .replace(new RegExp('\\{total\\}', 'g'), '120');
+
+    assert.strictEqual(replaced, 'Menampilkan 1–25 dari 120 data');
   });
 });

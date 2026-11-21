@@ -36,6 +36,9 @@ export interface Translations {
   'topbar.refreshTooltip': string;
   'topbar.gameAlertTitle': string;
   'topbar.gameAlertDesc': string;
+  'topbar.comingSoonBadge': string;
+  'topbar.comingSoonTitle': string;
+  'topbar.comingSoonDesc': string;
 
   // KPI
   'kpi.bitsFarmed': string;
@@ -123,6 +126,15 @@ export interface Translations {
   'expenses.deleteTooltip': string;
   'expenses.showing': string;
   'expenses.total': string;
+
+  // Pagination
+  'pagination.showing': string;
+  'pagination.pageOf': string;
+  'pagination.rowsPerPage': string;
+  'pagination.first': string;
+  'pagination.previous': string;
+  'pagination.next': string;
+  'pagination.last': string;
 
   // Add / Edit Entry Dialog
   'dialog.logIncome': string;

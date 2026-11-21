@@ -35,6 +35,9 @@ export const idTranslations: Translations = {
   'topbar.refreshTooltip': 'Perbarui metrik & status farm terkini',
   'topbar.gameAlertTitle': 'Integrasi Game',
   'topbar.gameAlertDesc': 'Game lainnya dapat ditambahkan dan dikonfigurasi melalui pengaturan game.',
+  'topbar.comingSoonBadge': 'Segera Hadir',
+  'topbar.comingSoonTitle': 'Fitur Segera Hadir',
+  'topbar.comingSoonDesc': 'Dukungan profil game dan pemisahan data kasir untuk {game} sedang dalam pengembangan dan akan segera hadir pada pembaruan mendatang!',
 
   // KPI
   'kpi.bitsFarmed': 'Bits Dikumpulkan',
@@ -58,7 +61,7 @@ export const idTranslations: Translations = {
   'toolbar.exportExcel': 'Ekspor Excel',
   'toolbar.exporting': 'Mengekspor...',
   'toolbar.exportTooltip': 'Ekspor laporan keuangan lengkap dan data bot ke Excel (.xlsx)',
-  'toolbar.addEntry': 'Tambah Data',
+  'toolbar.addEntry': '+ Tambah Data',
   'toolbar.failedLoad': 'Gagal memuat data dashboard: {error}',
 
   // Categories
@@ -115,13 +118,22 @@ export const idTranslations: Translations = {
   'expenses.empty': 'Belum ada pengeluaran dicatat. Klik "+ Tambah Data" untuk mencatat pengeluaran.',
   'expenses.thDate': 'TANGGAL',
   'expenses.thService': 'PENGELUARAN / LAYANAN',
-  'expenses.thCategory': 'KATEGORI / CATATAN',
+  'expenses.thCategory': 'CATATAN / KATEGORI',
   'expenses.thAmount': 'JUMLAH (IDR)',
   'expenses.thActions': 'AKSI',
   'expenses.editTooltip': 'Edit catatan pengeluaran',
   'expenses.deleteTooltip': 'Hapus catatan pengeluaran',
   'expenses.showing': 'Menampilkan 1-{count} pengeluaran tercatat',
   'expenses.total': 'Total: {total}',
+
+  // Pagination
+  'pagination.showing': 'Menampilkan {from}–{to} dari {total} data',
+  'pagination.pageOf': 'Hal {current} dari {total}',
+  'pagination.rowsPerPage': 'Baris per halaman:',
+  'pagination.first': 'Halaman Pertama',
+  'pagination.previous': 'Sebelumnya',
+  'pagination.next': 'Selanjutnya',
+  'pagination.last': 'Halaman Terakhir',
 
   // Add / Edit Entry Dialog
   'dialog.logIncome': 'Catat Pemasukan Bits',

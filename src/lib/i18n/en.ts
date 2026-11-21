@@ -35,6 +35,9 @@ export const enTranslations: Translations = {
   'topbar.refreshTooltip': 'Fetch latest farm metrics & status',
   'topbar.gameAlertTitle': 'Game Integrations',
   'topbar.gameAlertDesc': 'More games can be added and configured via game settings.',
+  'topbar.comingSoonBadge': 'Coming Soon',
+  'topbar.comingSoonTitle': 'Feature Coming Soon',
+  'topbar.comingSoonDesc': 'Multi-game profiles and separated database records for {game} are currently under development and will be available in an upcoming update!',
 
   // KPI
   'kpi.bitsFarmed': 'Bits Farmed',
@@ -58,7 +61,7 @@ export const enTranslations: Translations = {
   'toolbar.exportExcel': 'Export Excel',
   'toolbar.exporting': 'Exporting...',
   'toolbar.exportTooltip': 'Export complete financial report and bot records to Excel (.xlsx)',
-  'toolbar.addEntry': 'Add Entry',
+  'toolbar.addEntry': '+ Add Entry',
   'toolbar.failedLoad': 'Failed to load dashboard data: {error}',
 
   // Categories
@@ -122,6 +125,15 @@ export const enTranslations: Translations = {
   'expenses.deleteTooltip': 'Delete expense record',
   'expenses.showing': 'Showing 1-{count} expenses logged',
   'expenses.total': 'Total: {total}',
+
+  // Pagination
+  'pagination.showing': 'Showing {from}–{to} of {total} entries',
+  'pagination.pageOf': 'Page {current} of {total}',
+  'pagination.rowsPerPage': 'Rows per page:',
+  'pagination.first': 'First Page',
+  'pagination.previous': 'Previous',
+  'pagination.next': 'Next',
+  'pagination.last': 'Last Page',
 
   // Add / Edit Entry Dialog
   'dialog.logIncome': 'Log Bits Income',

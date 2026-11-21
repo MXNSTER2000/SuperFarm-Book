@@ -11,6 +11,7 @@
   import { Badge } from "$lib/components/ui/badge";
   import { RobotIcon as Bot, TrashIcon as Trash2 } from "phosphor-svelte";
   import CategoryDropdown from "./CategoryDropdown.svelte";
+  import TablePagination from "./TablePagination.svelte";
   import {
     calculateBuffTimeRemaining,
     calculateDaysLeft,
@@ -65,6 +66,27 @@
       : accounts.filter(
           (a) => (a.category || "active") === selectedCategoryFilter,
         ),
+  );
+
+  // Client-side pagination state & runes
+  let currentPage = $state(1);
+  let pageSize = $state(25);
+
+  let totalItems = $derived(displayedAccounts.length);
+  let totalPages = $derived(Math.max(1, Math.ceil(totalItems / pageSize)));
+
+  $effect(() => {
+    // When category filter changes or accounts list shrinks, clamp page
+    if (currentPage > totalPages) {
+      currentPage = totalPages;
+    }
+  });
+
+  let paginatedAccounts = $derived(
+    displayedAccounts.slice(
+      (currentPage - 1) * pageSize,
+      currentPage * pageSize,
+    ),
   );
 
   function getBuffsForAccount(acc: Account): Buff[] {
@@ -159,7 +181,7 @@
         </Table.Row>
       </Table.Header>
       <Table.Body>
-        {#each displayedAccounts as acc}
+        {#each paginatedAccounts as acc}
           {@const accBuffs = getBuffsForAccount(acc)}
           {@const accSub = getSubForAccount(acc)}
           {@const cat = acc.category || "active"}
@@ -333,4 +355,12 @@
       {t('accounts.footerSync')}
     </div>
   </div>
+
+  {#if totalItems > 0}
+    <TablePagination
+      bind:currentPage
+      bind:pageSize
+      {totalItems}
+    />
+  {/if}
 {/if}

@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "game-farm-ledger",
+  "productName": "super-farm-ledger",
   "version": "0.1.0",
-  "identifier": "com.gamefarm.ledger",
+  "identifier": "com.super-farm.ancientone",
   "build": {
     "beforeDevCommand": "npm run dev",
     "devUrl": "http://localhost:1420",
@@ -12,7 +12,7 @@
   "app": {
     "windows": [
       {
-        "title": "Game Farm Ledger - Bookkeeping & Rig Manager",
+        "title": "Super Farm Ledger",
         "width": 1150,
         "height": 780,
         "minWidth": 900,

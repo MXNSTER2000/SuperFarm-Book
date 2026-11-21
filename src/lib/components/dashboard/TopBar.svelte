@@ -24,11 +24,13 @@
     selectedGame = $bindable(),
     onRefresh = () => {},
     onAddGame = () => {},
+    onSelectComingSoon = () => {},
   }: {
     loading?: boolean;
     selectedGame: GameOption;
     onRefresh?: () => void;
     onAddGame?: () => void;
+    onSelectComingSoon?: (game: GameOption) => void;
   } = $props();
 
   const availableGames: GameOption[] = [
@@ -57,6 +59,18 @@
       active: false,
     },
   ];
+
+  function handleSelectGame(val: string) {
+    if (val === selectedGame.id) return;
+    const found = availableGames.find((g) => g.id === val);
+    if (!found) return;
+
+    if (!found.active || found.id !== "dsr") {
+      onSelectComingSoon(found);
+      return;
+    }
+    selectedGame = found;
+  }
 </script>
 
 <header
@@ -93,10 +107,7 @@
     <!-- Game Selector Dropdown -->
     <Select.Root
       value={selectedGame.id}
-      onValueChange={(val: string) => {
-        const found = availableGames.find((g) => g.id === val);
-        if (found) selectedGame = found;
-      }}
+      onValueChange={handleSelectGame}
     >
       <Select.Trigger
         class="h-8.5 w-auto px-2.5 py-1.5 rounded-lg border-border bg-card hover:bg-muted text-xs font-medium text-foreground flex items-center gap-2 transition-all cursor-pointer shadow-xs focus:ring-ring/40"
@@ -132,13 +143,23 @@
             label={game.name}
             class="p-2.5 rounded-lg text-xs cursor-pointer"
           >
-            <div class="space-y-0.5">
-              <div class="font-semibold text-xs flex items-center gap-1.5 text-foreground">
-                {game.name}
+            <div class="flex items-center justify-between w-full gap-2">
+              <div class="space-y-0.5">
+                <div class="font-semibold text-xs flex items-center gap-1.5 text-foreground">
+                  {game.name}
+                </div>
+                <div class="text-[10.5px] text-muted-foreground">
+                  {game.sub}
+                </div>
               </div>
-              <div class="text-[10.5px] text-muted-foreground">
-                {game.sub}
-              </div>
+              {#if !game.active}
+                <Badge
+                  variant="outline"
+                  class="h-4.5 px-1.5 text-[9px] font-semibold text-amber-600 dark:text-amber-400 border-amber-500/20 bg-amber-500/10 rounded shrink-0"
+                >
+                  {t('topbar.comingSoonBadge')}
+                </Badge>
+              {/if}
             </div>
           </Select.Item>
         {/each}

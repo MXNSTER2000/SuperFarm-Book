@@ -627,10 +627,16 @@
     {loading}
     bind:selectedGame
     onRefresh={loadData}
+    onSelectComingSoon={(game) => {
+      showAlert(
+        t("topbar.comingSoonTitle"),
+        t("topbar.comingSoonDesc", { game: game.name }),
+      );
+    }}
     onAddGame={() =>
       showAlert(
-        t("topbar.gameAlertTitle"),
-        t("topbar.gameAlertDesc"),
+        t("topbar.comingSoonTitle"),
+        t("topbar.comingSoonDesc", { game: "Game Integrations" }),
       )}
   />
 

@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use surrealdb::Surreal;
 use surrealdb::engine::local::{Db, SurrealKv};
@@ -7,11 +7,41 @@ use crate::models::{Account, Settings};
 
 pub type AppDb = Surreal<Db>;
 
+fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
+    std::fs::create_dir_all(dst)?;
+    for entry in std::fs::read_dir(src)? {
+        let entry = entry?;
+        let file_type = entry.file_type()?;
+        if file_type.is_dir() {
+            copy_dir_all(&entry.path(), &dst.join(entry.file_name()))?;
+        } else {
+            std::fs::copy(entry.path(), dst.join(entry.file_name()))?;
+        }
+    }
+    Ok(())
+}
+
 pub async fn init_db(app_data_dir: PathBuf) -> Result<AppDb, String> {
     std::fs::create_dir_all(&app_data_dir)
         .map_err(|e| format!("Failed to create app data directory: {}", e))?;
 
-    let db_path = app_data_dir.join("digimon_farm_surreal.db");
+    let db_path = app_data_dir.join("superfarmledger_surreal.db");
+
+    // Seamless migration: If new DB does not exist, check for legacy DB and copy it
+    if !db_path.exists() {
+        let local_old = app_data_dir.join("digimon_farm_surreal.db");
+        if local_old.exists() {
+            let _ = copy_dir_all(&local_old, &db_path);
+        } else if let Some(parent) = app_data_dir.parent() {
+            let prev_old = parent
+                .join("com.gamefarm.ledger")
+                .join("digimon_farm_surreal.db");
+            if prev_old.exists() {
+                let _ = copy_dir_all(&prev_old, &db_path);
+            }
+        }
+    }
+
     let path_str = db_path
         .to_str()
         .ok_or_else(|| "Database path is not valid UTF-8".to_string())?;

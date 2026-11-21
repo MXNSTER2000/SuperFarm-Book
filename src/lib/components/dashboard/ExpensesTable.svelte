@@ -8,6 +8,7 @@
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
   import { Button } from "$lib/components/ui/button";
   import { ReceiptIcon as Receipt, TrashIcon as Trash2, PencilSimpleIcon as Pencil } from "phosphor-svelte";
+  import TablePagination from "./TablePagination.svelte";
   import { formatIdr } from "$lib/formatters.js";
   import { t } from "$lib/i18n/index.svelte.js";
   import type { Expense, RecordIdLike } from "$lib/types.js";
@@ -23,6 +24,23 @@
     onEditExpense?: (exp: Expense) => void;
     onDeleteExpense: (id: RecordIdLike) => void;
   } = $props();
+
+  // Client-side pagination state & runes
+  let currentPage = $state(1);
+  let pageSize = $state(25);
+
+  let totalItems = $derived(expenseList.length);
+  let totalPages = $derived(Math.max(1, Math.ceil(totalItems / pageSize)));
+
+  $effect(() => {
+    if (currentPage > totalPages) {
+      currentPage = totalPages;
+    }
+  });
+
+  let paginatedExpenses = $derived(
+    expenseList.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+  );
 </script>
 
 {#if expenseList.length === 0}
@@ -43,7 +61,7 @@
         </Table.Row>
       </Table.Header>
       <Table.Body>
-        {#each expenseList as exp}
+        {#each paginatedExpenses as exp}
           <Table.Row class="hover:bg-muted/20">
             <Table.Cell class="font-mono text-xs">{exp.date}</Table.Cell>
             <Table.Cell class="font-semibold text-xs text-foreground">
@@ -112,4 +130,12 @@
       {t('expenses.total', { total: formatIdr(totalExpensesIdr) })}
     </div>
   </div>
+
+  {#if totalItems > 0}
+    <TablePagination
+      bind:currentPage
+      bind:pageSize
+      {totalItems}
+    />
+  {/if}
 {/if}

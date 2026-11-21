@@ -9,6 +9,7 @@
   import { Button } from "$lib/components/ui/button";
   import { Badge } from "$lib/components/ui/badge";
   import { CoinsIcon as Coins, TrashIcon as Trash2, PencilSimpleIcon as Pencil } from "phosphor-svelte";
+  import TablePagination from "./TablePagination.svelte";
   import { formatIdr, formatBits } from "$lib/formatters.js";
   import { i18n, t } from "$lib/i18n/index.svelte.js";
   import type { Income, RecordIdLike } from "$lib/types.js";
@@ -24,6 +25,23 @@
     onEditIncome?: (inc: Income) => void;
     onDeleteIncome: (id: RecordIdLike) => void;
   } = $props();
+
+  // Client-side pagination state & runes
+  let currentPage = $state(1);
+  let pageSize = $state(25);
+
+  let totalItems = $derived(incomeList.length);
+  let totalPages = $derived(Math.max(1, Math.ceil(totalItems / pageSize)));
+
+  $effect(() => {
+    if (currentPage > totalPages) {
+      currentPage = totalPages;
+    }
+  });
+
+  let paginatedIncome = $derived(
+    incomeList.slice((currentPage - 1) * pageSize, currentPage * pageSize),
+  );
 </script>
 
 {#if incomeList.length === 0}
@@ -45,7 +63,7 @@
         </Table.Row>
       </Table.Header>
       <Table.Body>
-        {#each incomeList as inc}
+        {#each paginatedIncome as inc}
           <Table.Row class="hover:bg-muted/20">
             <Table.Cell class="font-mono text-xs">{inc.date}</Table.Cell>
             <Table.Cell class="font-medium text-xs text-foreground">
@@ -141,4 +159,12 @@
       {t('income.total', { total: formatIdr(totalIncomeIdr) })}
     </div>
   </div>
+
+  {#if totalItems > 0}
+    <TablePagination
+      bind:currentPage
+      bind:pageSize
+      {totalItems}
+    />
+  {/if}
 {/if}
