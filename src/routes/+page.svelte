@@ -39,6 +39,7 @@
   // Stack UI Primitives
   import * as Card from "$lib/components/ui/card";
   import * as Tabs from "$lib/components/ui/tabs";
+  import * as Tooltip from "$lib/components/ui/tooltip";
   import { Button } from "$lib/components/ui/button";
   import { Input } from "$lib/components/ui/input";
   import { Badge } from "$lib/components/ui/badge";
@@ -48,7 +49,9 @@
     CoinsIcon as Coins,
     ReceiptIcon as Receipt,
     RobotIcon as Bot,
+    FileXlsIcon as FileXls,
   } from "phosphor-svelte";
+  import { exportDashboardToExcel } from "$lib/exportExcel.js";
 
   // ==========================================
   // Reactive Page State (Svelte 5 Runes)
@@ -74,6 +77,36 @@
   let addEntryDialogOpen = $state(false);
   let dialogEntryType = $state<"income" | "expense" | "account">("income");
   let editingItem = $state<Income | Expense | null>(null);
+
+  // Excel Export State & Handler
+  let exporting = $state(false);
+
+  async function handleExportToExcel() {
+    if (exporting) return;
+    exporting = true;
+    try {
+      const savedFileName = await exportDashboardToExcel({
+        game: selectedGame,
+        summary,
+        income: incomeList,
+        expenses: expenseList,
+        accounts,
+        buffs: buffsList,
+        subscriptions: subsList,
+      });
+      if (savedFileName) {
+        showAlert(
+          "Export Complete",
+          `Spreadsheet exported successfully:\n\n${savedFileName}`,
+        );
+      }
+    } catch (err: any) {
+      console.error("Export to Excel failed:", err);
+      showAlert("Export Failed", err?.message || String(err));
+    } finally {
+      exporting = false;
+    }
+  }
 
   // Reusable Confirmation & Alert Modal Dialog State
   let confirmDialog = $state({
@@ -693,6 +726,29 @@
                   class="h-8.5 pl-8 text-xs bg-muted/40 rounded-lg border-border"
                 />
               </div>
+
+              <!-- Export Excel Button with Tooltip -->
+              <Tooltip.Root>
+                <Tooltip.Trigger>
+                  {#snippet child({ props })}
+                    <Button
+                      {...props}
+                      variant="outline"
+                      size="sm"
+                      class="h-8.5 px-3 text-xs rounded-lg gap-1.5 font-medium whitespace-nowrap cursor-pointer hover:bg-muted"
+                      onclick={handleExportToExcel}
+                      disabled={exporting}
+                      aria-label="Export to Excel"
+                    >
+                      <FileXls class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                      <span>{exporting ? "Exporting..." : "Export Excel"}</span>
+                    </Button>
+                  {/snippet}
+                </Tooltip.Trigger>
+                <Tooltip.Content side="top">
+                  Export complete financial report and bot records to Excel (.xlsx)
+                </Tooltip.Content>
+              </Tooltip.Root>
 
               <Button
                 size="sm"
