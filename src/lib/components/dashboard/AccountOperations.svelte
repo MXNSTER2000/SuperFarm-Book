@@ -197,9 +197,6 @@
           <Dialog.Title class="text-base font-bold text-foreground">
             Settings: <span class="text-primary">{account.name}</span>
           </Dialog.Title>
-          {#if account.active}
-            <span class="w-2 h-2 rounded-full bg-primary" title="Active"></span>
-          {/if}
         </div>
         <div class="flex items-center gap-1.5">
           <span class="text-xs text-muted-foreground font-medium"

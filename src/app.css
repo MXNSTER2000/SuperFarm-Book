@@ -2,48 +2,84 @@
 
 @layer base {
   :root {
-    --background: oklch(0.965 0.005 260); /* #F2F2F7 macOS grouped background */
-    --foreground: oklch(0.18 0.005 260); /* #1D1D1F Apple text */
-    --card: oklch(1 0 0); /* #FFFFFF */
-    --card-foreground: oklch(0.18 0.005 260);
-    --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.18 0.005 260);
-    --primary: oklch(0.55 0.22 260); /* #007AFF Apple system blue */
+    /* macOS Light Mode (Apple Human Interface Guidelines) */
+    --background: oklch(0.965 0.003 260); /* #F5F5F7 Apple systemGroupedBackground */
+    --foreground: oklch(0.18 0.004 260); /* #1D1D1F Apple primary label */
+    --card: oklch(1 0 0); /* #FFFFFF Clean elevated surface */
+    --card-foreground: oklch(0.18 0.004 260);
+    --popover: oklch(1 0 0); /* #FFFFFF Clean floating menus / sheets */
+    --popover-foreground: oklch(0.18 0.004 260);
+    --primary: oklch(0.56 0.22 258); /* #007AFF Apple macOS System Blue */
     --primary-foreground: oklch(1 0 0);
-    --secondary: oklch(0.94 0.005 260); /* #E5E5EA */
-    --secondary-foreground: oklch(0.20 0.005 260);
-    --muted: oklch(0.94 0.005 260); /* #EFEFF4 */
-    --muted-foreground: oklch(0.55 0.01 260); /* #86868B */
-    --accent: oklch(0.94 0.005 260);
-    --accent-foreground: oklch(0.18 0.005 260);
-    --destructive: oklch(0.63 0.23 25); /* #FF3B30 */
+    --secondary: oklch(0.935 0.004 260); /* #E8E8ED Apple secondary control fill */
+    --secondary-foreground: oklch(0.20 0.004 260);
+    --muted: oklch(0.945 0.003 260); /* #ECECEF Apple recessed track / fill */
+    --muted-foreground: oklch(0.53 0.01 260); /* #6E6E73 Apple secondary label */
+    --accent: oklch(0.935 0.005 260); /* #EAEAEF Apple selection / hover fill */
+    --accent-foreground: oklch(0.18 0.004 260);
+    --destructive: oklch(0.63 0.23 25); /* #FF3B30 Apple System Red */
     --destructive-foreground: oklch(1 0 0);
-    --border: oklch(0.90 0.005 260); /* #E5E5EA */
-    --input: oklch(0.90 0.005 260);
-    --ring: oklch(0.55 0.22 260);
-    --radius: 0.75rem;
+    --border: oklch(0.89 0.004 260); /* #E1E1E6 Apple separator */
+    --input: oklch(0.89 0.004 260);
+    --ring: oklch(0.56 0.22 258); /* Apple Focus Ring */
+    --radius: 0.625rem; /* 10px Apple standard control radius */
+
+    /* Apple Charts Palette (Light) */
+    --chart-1: oklch(0.56 0.22 258); /* System Blue */
+    --chart-2: oklch(0.70 0.19 145); /* System Green #34C759 */
+    --chart-3: oklch(0.71 0.18 55); /* System Orange #FF9500 */
+    --chart-4: oklch(0.62 0.22 310); /* System Purple #AF52DE */
+    --chart-5: oklch(0.63 0.23 25); /* System Red #FF3B30 */
+
+    /* macOS Sidebar Palette */
+    --sidebar-background: oklch(0.95 0.003 260);
+    --sidebar-foreground: oklch(0.18 0.004 260);
+    --sidebar-primary: oklch(0.56 0.22 258);
+    --sidebar-primary-foreground: oklch(1 0 0);
+    --sidebar-accent: oklch(0.92 0.005 260);
+    --sidebar-accent-foreground: oklch(0.18 0.004 260);
+    --sidebar-border: oklch(0.89 0.004 260);
+    --sidebar-ring: oklch(0.56 0.22 258);
   }
 
   .dark {
-    --background: oklch(0.145 0 0);
-    --foreground: oklch(0.985 0 0);
-    --card: oklch(0.18 0 0);
-    --card-foreground: oklch(0.985 0 0);
-    --popover: oklch(0.18 0 0);
-    --popover-foreground: oklch(0.985 0 0);
-    --primary: oklch(0.65 0.22 260);
+    /* macOS Dark Aqua / Dark Mode (Apple Human Interface Guidelines) */
+    --background: oklch(0.185 0.006 260); /* #1C1C1E Apple dark window canvas / grouped background */
+    --foreground: oklch(0.97 0.002 260); /* #F5F5F7 Apple dark primary label */
+    --card: oklch(0.235 0.006 260); /* #252528 Elevated dark surface */
+    --card-foreground: oklch(0.97 0.002 260);
+    --popover: oklch(0.275 0.007 260); /* #2C2C30 Floating menus / dialogs */
+    --popover-foreground: oklch(0.97 0.002 260);
+    --primary: oklch(0.66 0.21 255); /* #0A84FF Apple Dark Mode System Blue */
     --primary-foreground: oklch(1 0 0);
-    --secondary: oklch(0.25 0 0);
-    --secondary-foreground: oklch(0.985 0 0);
-    --muted: oklch(0.24 0 0);
-    --muted-foreground: oklch(0.70 0 0);
-    --accent: oklch(0.25 0 0);
-    --accent-foreground: oklch(0.985 0 0);
-    --destructive: oklch(0.637 0.237 25.331);
-    --destructive-foreground: oklch(0.985 0 0);
-    --border: oklch(0.28 0 0);
-    --input: oklch(0.28 0 0);
-    --ring: oklch(0.65 0.22 260);
+    --secondary: oklch(0.29 0.006 260); /* #2F2F33 Apple dark control fill */
+    --secondary-foreground: oklch(0.97 0.002 260);
+    --muted: oklch(0.215 0.006 260); /* #222225 Apple dark recessed track */
+    --muted-foreground: oklch(0.68 0.008 260); /* #98989D Apple dark secondary label */
+    --accent: oklch(0.315 0.006 260); /* #35353A Apple dark selection / hover */
+    --accent-foreground: oklch(0.99 0 0);
+    --destructive: oklch(0.66 0.22 25); /* #FF453A Apple Dark System Red */
+    --destructive-foreground: oklch(1 0 0);
+    --border: oklch(0.31 0.006 260); /* #38383C Apple dark separator */
+    --input: oklch(0.31 0.006 260);
+    --ring: oklch(0.66 0.21 255); /* Apple Dark Focus Ring */
+
+    /* Apple Charts Palette (Dark) */
+    --chart-1: oklch(0.66 0.21 255); /* Dark System Blue #0A84FF */
+    --chart-2: oklch(0.76 0.19 145); /* Dark System Green #30D158 */
+    --chart-3: oklch(0.76 0.18 60); /* Dark System Orange #FF9F0A */
+    --chart-4: oklch(0.68 0.21 310); /* Dark System Purple #BF5AF2 */
+    --chart-5: oklch(0.66 0.22 25); /* Dark System Red #FF453A */
+
+    /* macOS Sidebar Palette (Dark) */
+    --sidebar-background: oklch(0.17 0.006 260);
+    --sidebar-foreground: oklch(0.97 0.002 260);
+    --sidebar-primary: oklch(0.66 0.21 255);
+    --sidebar-primary-foreground: oklch(1 0 0);
+    --sidebar-accent: oklch(0.24 0.006 260);
+    --sidebar-accent-foreground: oklch(0.97 0.002 260);
+    --sidebar-border: oklch(0.28 0.006 260);
+    --sidebar-ring: oklch(0.66 0.21 255);
   }
 }
 
@@ -67,6 +103,22 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
+
+  --color-sidebar: var(--sidebar-background);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-ring: var(--sidebar-ring);
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -80,6 +132,7 @@
   body {
     background-color: var(--background);
     color: var(--foreground);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     font-feature-settings: "cv02", "cv03", "cv04", "cv11";

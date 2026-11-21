@@ -61,9 +61,9 @@
 </script>
 
 <header
-  class="w-full bg-card border-b border-border px-4 sm:px-6 py-2.5 flex items-center justify-between shadow-xs sticky top-0 z-40 select-none"
+  class="w-full bg-card/90 backdrop-blur-md border-b border-border px-4 sm:px-6 py-2.5 flex items-center justify-between shadow-xs sticky top-0 z-40 select-none"
 >
-  <!-- Left Cluster: Traffic lights + Brand -->
+  <!-- Left Cluster: Brand -->
   <div class="flex items-center gap-3 sm:gap-4">
     <div class="flex items-center gap-2.5">
       <div
@@ -157,7 +157,7 @@
     <!-- SurrealDB status badge (shadcn Badge) -->
     <Badge variant="outline" class="h-7 px-2 gap-1.5 text-[11px] font-medium text-muted-foreground border-border bg-card/60">
       <span
-        class="w-1.5 h-1.5 rounded-full bg-primary shadow-[0_0_8px_rgba(0,122,255,0.5)]"
+        class="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(52,199,89,0.5)]"
       ></span>
       <span class="hidden sm:inline">SurrealDB · Local</span>
     </Badge>
