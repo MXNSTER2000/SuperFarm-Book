@@ -35,6 +35,9 @@ export interface Translations {
   // KPI
   'kpi.bitsFarmed': string;
   'kpi.bitsFarmedTooltip': string;
+  'kpi.soldPill': string;
+  'kpi.unsoldPill': string;
+  'kpi.unsoldEstimateTooltip': string;
   'kpi.rate': string;
   'kpi.rateTooltip': string;
   'kpi.totalIncome': string;
@@ -94,6 +97,13 @@ export interface Translations {
 
   // Income Table
   'income.empty': string;
+  'income.filterAll': string;
+  'income.filterSold': string;
+  'income.filterUnsold': string;
+  'income.quickSellTooltip': string;
+  'income.soldCount': string;
+  'income.unsoldCount': string;
+  'income.footerSummary': string;
   'income.thDate': string;
   'income.thSession': string;
   'income.thBits': string;

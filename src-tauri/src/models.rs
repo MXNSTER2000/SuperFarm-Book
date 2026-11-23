@@ -149,6 +149,8 @@ pub struct Settings {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BitFarmSummary {
     pub total_bits: f64,
+    pub total_bits_sold: f64,
+    pub total_bits_unsold: f64,
     pub total_income_idr: f64,
     pub total_expenses_idr: f64,
     pub net_profit_idr: f64,

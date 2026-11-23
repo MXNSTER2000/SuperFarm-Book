@@ -34,6 +34,9 @@ export const idTranslations: Translations = {
   // KPI
   'kpi.bitsFarmed': 'Bits Dikumpulkan',
   'kpi.bitsFarmedTooltip': 'Total akumulasi bits dari seluruh sesi farming bot yang aktif.',
+  'kpi.soldPill': '{bits} Terjual',
+  'kpi.unsoldPill': '{bits} Stok',
+  'kpi.unsoldEstimateTooltip': 'Estimasi nilai {unsold} stok: ~{val} (@ kurs {rate})',
   'kpi.rate': 'Kurs:',
   'kpi.rateTooltip': 'Valuasi aktif: 1.000.000 Bits = {rate}',
   'kpi.totalIncome': 'Total Pemasukan',
@@ -93,6 +96,13 @@ export const idTranslations: Translations = {
 
   // Income Table
   'income.empty': 'Belum ada catatan penjualan. Klik "+ Tambah Data" untuk mencatat pemasukan.',
+  'income.filterAll': 'Semua ({count})',
+  'income.filterSold': 'Terjual ({count})',
+  'income.filterUnsold': 'Belum Terjual ({count})',
+  'income.quickSellTooltip': 'Klik untuk mencatat penjualan / kurs batch ini',
+  'income.soldCount': '{count} terjual',
+  'income.unsoldCount': '{count} belum terjual',
+  'income.footerSummary': 'Menampilkan {displayed} dari {total} data · {sold} terjual · {unsold} belum terjual',
   'income.thDate': 'TANGGAL',
   'income.thSession': 'SESI / PEMBELI',
   'income.thBits': 'BITS TERKUMPUL',

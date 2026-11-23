@@ -54,7 +54,32 @@
         {formatBits(summary.total_bits, i18n.current)}
       </Card.Title>
     </Card.Header>
-    <Card.Content>
+    <Card.Content class="space-y-1.5">
+      <div class="flex items-center gap-1.5 flex-wrap">
+        <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-mono">
+          ✓ {t('kpi.soldPill', { bits: formatBits(summary.total_bits_sold || 0, i18n.current) })}
+        </span>
+        <Tooltip.Root>
+          <Tooltip.Trigger>
+            {#snippet child({ props })}
+              <span
+                {...props}
+                class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20 font-mono cursor-help"
+              >
+                ⏳ {t('kpi.unsoldPill', { bits: formatBits(summary.total_bits_unsold || 0, i18n.current) })}
+              </span>
+            {/snippet}
+          </Tooltip.Trigger>
+          <Tooltip.Content side="bottom" class="text-xs">
+            {t('kpi.unsoldEstimateTooltip', {
+              unsold: formatBits(summary.total_bits_unsold || 0, i18n.current),
+              val: formatIdr(((summary.total_bits_unsold || 0) / 1_000_000) * summary.last_used_rate),
+              rate: formatIdr(summary.last_used_rate)
+            })}
+          </Tooltip.Content>
+        </Tooltip.Root>
+      </div>
+
       <Tooltip.Root>
         <Tooltip.Trigger>
           {#snippet child({ props })}

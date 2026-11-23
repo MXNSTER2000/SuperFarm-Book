@@ -97,6 +97,8 @@ export interface Subscription {
 
 export interface BitFarmSummary {
   total_bits: number;
+  total_bits_sold: number;
+  total_bits_unsold: number;
   total_income_idr: number;
   total_expenses_idr: number;
   net_profit_idr: number;

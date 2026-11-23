@@ -157,6 +157,8 @@
   // Domain state collections
   let summary = $state<BitFarmSummary>({
     total_bits: 0,
+    total_bits_sold: 0,
+    total_bits_unsold: 0,
     total_income_idr: 0,
     total_expenses_idr: 0,
     net_profit_idr: 0,

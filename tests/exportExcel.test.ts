@@ -15,6 +15,8 @@ describe('Excel Export Engine Unit Tests', () => {
 
   const mockSummary: BitFarmSummary = {
     total_bits: 75_000_000,
+    total_bits_sold: 50_000_000,
+    total_bits_unsold: 25_000_000,
     total_income_idr: 1_125_000,
     total_expenses_idr: 250_000,
     net_profit_idr: 875_000,

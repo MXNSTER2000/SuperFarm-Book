@@ -126,11 +126,16 @@ pub async fn get_summary(db: State<'_, AppDb>) -> Result<BitFarmSummary, String>
         .unwrap_or(15000.0);
 
     let mut total_bits = 0.0;
+    let mut total_bits_sold = 0.0;
+    let mut total_bits_unsold = 0.0;
     let mut total_income_idr = 0.0;
     for inc in income_list {
         total_bits += inc.bits;
-        if let Some(rate) = inc.rate_per_million {
+        if let Some(rate) = inc.rate_per_million.filter(|r| *r > 0.0) {
+            total_bits_sold += inc.bits;
             total_income_idr += (inc.bits / 1_000_000.0) * rate;
+        } else {
+            total_bits_unsold += inc.bits;
         }
     }
 
@@ -166,6 +171,8 @@ pub async fn get_summary(db: State<'_, AppDb>) -> Result<BitFarmSummary, String>
 
     Ok(BitFarmSummary {
         total_bits,
+        total_bits_sold,
+        total_bits_unsold,
         total_income_idr,
         total_expenses_idr,
         net_profit_idr,
@@ -205,16 +212,19 @@ pub async fn create_account(
     let category = input.category.unwrap_or_else(|| "active".to_string());
     validate_category(&category)?;
 
+    let mut content = serde_json::Map::new();
+    content.insert("name".into(), serde_json::json!(input.name.trim()));
+    if let Some(notes) = input.notes {
+        content.insert("notes".into(), serde_json::json!(notes));
+    }
+    content.insert("category".into(), serde_json::json!(category));
+    content.insert("active".into(), serde_json::json!(is_first));
+    content.insert("created_at".into(), serde_json::json!(now));
+    content.insert("updated_at".into(), serde_json::json!(now));
+
     let created: Option<Account> = db
         .create("account")
-        .content(serde_json::json!({
-            "name": input.name.trim(),
-            "notes": input.notes,
-            "category": category,
-            "active": is_first,
-            "created_at": now,
-            "updated_at": now,
-        }))
+        .content(serde_json::Value::Object(content))
         .await
         .map_err(|e| format!("Failed to create account: {}", e))?;
 
@@ -303,16 +313,23 @@ pub async fn create_income(
 
     let now = Utc::now().to_rfc3339();
 
+    let mut content = serde_json::Map::new();
+    content.insert("date".into(), serde_json::json!(input.date));
+    if let Some(session) = input.session_label {
+        content.insert("session_label".into(), serde_json::json!(session));
+    }
+    content.insert("bits".into(), serde_json::json!(input.bits));
+    if let Some(rate) = input.rate_per_million {
+        content.insert("rate_per_million".into(), serde_json::json!(rate));
+    }
+    if let Some(notes) = input.notes {
+        content.insert("notes".into(), serde_json::json!(notes));
+    }
+    content.insert("created_at".into(), serde_json::json!(now));
+
     let created: Option<Income> = db
         .create("income")
-        .content(serde_json::json!({
-            "date": input.date,
-            "session_label": input.session_label,
-            "bits": input.bits,
-            "rate_per_million": input.rate_per_million,
-            "notes": input.notes,
-            "created_at": now,
-        }))
+        .content(serde_json::Value::Object(content))
         .await
         .map_err(|e| format!("Failed to log income: {}", e))?;
 
@@ -406,15 +423,18 @@ pub async fn create_expense(
 
     let now = Utc::now().to_rfc3339();
 
+    let mut content = serde_json::Map::new();
+    content.insert("date".into(), serde_json::json!(input.date));
+    content.insert("label".into(), serde_json::json!(input.label.trim()));
+    content.insert("amount_idr".into(), serde_json::json!(input.amount_idr));
+    if let Some(notes) = input.notes {
+        content.insert("notes".into(), serde_json::json!(notes));
+    }
+    content.insert("created_at".into(), serde_json::json!(now));
+
     let created: Option<Expense> = db
         .create("expense")
-        .content(serde_json::json!({
-            "date": input.date,
-            "label": input.label.trim(),
-            "amount_idr": input.amount_idr,
-            "notes": input.notes,
-            "created_at": now,
-        }))
+        .content(serde_json::Value::Object(content))
         .await
         .map_err(|e| format!("Failed to log expense: {}", e))?;
 
@@ -505,17 +525,22 @@ pub async fn create_buff_impl(db: &AppDb, input: CreateBuffInput) -> Result<Buff
         validate_non_negative(cost, "cost_idr")?;
     }
 
+    let mut content = serde_json::Map::new();
+    content.insert("account_id".into(), serde_json::json!(clean_aid));
+    content.insert("name".into(), serde_json::json!(input.name.trim()));
+    content.insert("period".into(), serde_json::json!(input.period));
+    content.insert("started_at".into(), serde_json::json!(input.started_at));
+    content.insert("expires_at".into(), serde_json::json!(input.expires_at));
+    if let Some(cost) = input.cost_idr {
+        content.insert("cost_idr".into(), serde_json::json!(cost));
+    }
+    if let Some(notes) = input.notes {
+        content.insert("notes".into(), serde_json::json!(notes));
+    }
+
     let created: Option<Buff> = db
         .create("buff")
-        .content(serde_json::json!({
-            "account_id": clean_aid,
-            "name": input.name.trim(),
-            "period": input.period,
-            "started_at": input.started_at,
-            "expires_at": input.expires_at,
-            "cost_idr": input.cost_idr,
-            "notes": input.notes,
-        }))
+        .content(serde_json::Value::Object(content))
         .await
         .map_err(|e| format!("Failed to create buff: {}", e))?;
 
@@ -645,16 +670,21 @@ pub async fn create_subscription(
         }
     }
 
+    let mut content = serde_json::Map::new();
+    content.insert("account_id".into(), serde_json::json!(clean_aid));
+    content.insert("name".into(), serde_json::json!(input.name.trim()));
+    content.insert("start_date".into(), serde_json::json!(input.start_date));
+    content.insert("end_date".into(), serde_json::json!(input.end_date));
+    if let Some(cost) = input.cost_idr {
+        content.insert("cost_idr".into(), serde_json::json!(cost));
+    }
+    if let Some(notes) = input.notes {
+        content.insert("notes".into(), serde_json::json!(notes));
+    }
+
     let created: Option<Subscription> = db
         .create("subscription")
-        .content(serde_json::json!({
-            "account_id": clean_aid,
-            "name": input.name.trim(),
-            "start_date": input.start_date,
-            "end_date": input.end_date,
-            "cost_idr": input.cost_idr,
-            "notes": input.notes,
-        }))
+        .content(serde_json::Value::Object(content))
         .await
         .map_err(|e| format!("Failed to create subscription: {}", e))?;
 

@@ -34,6 +34,9 @@ export const enTranslations: Translations = {
   // KPI
   'kpi.bitsFarmed': 'Bits Farmed',
   'kpi.bitsFarmedTooltip': 'Total cumulative bits accumulated across all active bot farming sessions.',
+  'kpi.soldPill': '{bits} Sold',
+  'kpi.unsoldPill': '{bits} Stock',
+  'kpi.unsoldEstimateTooltip': 'Estimated value of {unsold} stock: ~{val} (@ rate {rate})',
   'kpi.rate': 'Rate:',
   'kpi.rateTooltip': 'Active valuation: 1,000,000 Bits = {rate}',
   'kpi.totalIncome': 'Total Income',
@@ -93,6 +96,13 @@ export const enTranslations: Translations = {
 
   // Income Table
   'income.empty': 'No sales records logged yet. Click "+ Add Entry" to record income.',
+  'income.filterAll': 'All ({count})',
+  'income.filterSold': 'Sold ({count})',
+  'income.filterUnsold': 'Unsold ({count})',
+  'income.quickSellTooltip': 'Click to log rate and sell this batch',
+  'income.soldCount': '{count} sold',
+  'income.unsoldCount': '{count} unsold',
+  'income.footerSummary': 'Showing {displayed} of {total} entries · {sold} sold · {unsold} unsold',
   'income.thDate': 'DATE',
   'income.thSession': 'SESSION / BUYER',
   'income.thBits': 'BITS FARMED',

@@ -74,29 +74,29 @@ async fn init_schema(db: &AppDb) -> Result<(), Box<surrealdb::Error>> {
     let schema_query = r#"
         DEFINE TABLE IF NOT EXISTS settings SCHEMAFULL;
         DEFINE FIELD IF NOT EXISTS farm_name ON TABLE settings TYPE string;
-        DEFINE FIELD IF NOT EXISTS last_used_rate ON TABLE settings TYPE option<number>;
+        DEFINE FIELD OVERWRITE last_used_rate ON TABLE settings TYPE option<number | null>;
 
         DEFINE TABLE IF NOT EXISTS account SCHEMAFULL;
         DEFINE FIELD IF NOT EXISTS name ON TABLE account TYPE string;
-        DEFINE FIELD IF NOT EXISTS notes ON TABLE account TYPE option<string>;
-        DEFINE FIELD IF NOT EXISTS category ON TABLE account TYPE option<string>;
+        DEFINE FIELD OVERWRITE notes ON TABLE account TYPE option<string | null>;
+        DEFINE FIELD OVERWRITE category ON TABLE account TYPE option<string | null>;
         DEFINE FIELD IF NOT EXISTS active ON TABLE account TYPE bool;
         DEFINE FIELD IF NOT EXISTS created_at ON TABLE account TYPE string;
         DEFINE FIELD IF NOT EXISTS updated_at ON TABLE account TYPE string;
 
         DEFINE TABLE IF NOT EXISTS income SCHEMAFULL;
         DEFINE FIELD IF NOT EXISTS date ON TABLE income TYPE string;
-        DEFINE FIELD IF NOT EXISTS session_label ON TABLE income TYPE option<string>;
+        DEFINE FIELD OVERWRITE session_label ON TABLE income TYPE option<string | null>;
         DEFINE FIELD IF NOT EXISTS bits ON TABLE income TYPE number;
-        DEFINE FIELD IF NOT EXISTS rate_per_million ON TABLE income TYPE option<number>;
-        DEFINE FIELD IF NOT EXISTS notes ON TABLE income TYPE option<string>;
+        DEFINE FIELD OVERWRITE rate_per_million ON TABLE income TYPE option<number | null>;
+        DEFINE FIELD OVERWRITE notes ON TABLE income TYPE option<string | null>;
         DEFINE FIELD IF NOT EXISTS created_at ON TABLE income TYPE string;
 
         DEFINE TABLE IF NOT EXISTS expense SCHEMAFULL;
         DEFINE FIELD IF NOT EXISTS date ON TABLE expense TYPE string;
         DEFINE FIELD IF NOT EXISTS label ON TABLE expense TYPE string;
         DEFINE FIELD IF NOT EXISTS amount_idr ON TABLE expense TYPE number;
-        DEFINE FIELD IF NOT EXISTS notes ON TABLE expense TYPE option<string>;
+        DEFINE FIELD OVERWRITE notes ON TABLE expense TYPE option<string | null>;
         DEFINE FIELD IF NOT EXISTS created_at ON TABLE expense TYPE string;
 
         DEFINE TABLE IF NOT EXISTS buff SCHEMAFULL;
@@ -105,16 +105,16 @@ async fn init_schema(db: &AppDb) -> Result<(), Box<surrealdb::Error>> {
         DEFINE FIELD IF NOT EXISTS period ON TABLE buff TYPE string;
         DEFINE FIELD IF NOT EXISTS started_at ON TABLE buff TYPE string;
         DEFINE FIELD IF NOT EXISTS expires_at ON TABLE buff TYPE string;
-        DEFINE FIELD IF NOT EXISTS cost_idr ON TABLE buff TYPE option<number>;
-        DEFINE FIELD IF NOT EXISTS notes ON TABLE buff TYPE option<string>;
+        DEFINE FIELD OVERWRITE cost_idr ON TABLE buff TYPE option<number | null>;
+        DEFINE FIELD OVERWRITE notes ON TABLE buff TYPE option<string | null>;
 
         DEFINE TABLE IF NOT EXISTS subscription SCHEMAFULL;
         DEFINE FIELD IF NOT EXISTS account_id ON TABLE subscription TYPE string;
         DEFINE FIELD IF NOT EXISTS name ON TABLE subscription TYPE string;
         DEFINE FIELD IF NOT EXISTS start_date ON TABLE subscription TYPE string;
         DEFINE FIELD IF NOT EXISTS end_date ON TABLE subscription TYPE string;
-        DEFINE FIELD IF NOT EXISTS cost_idr ON TABLE subscription TYPE option<number>;
-        DEFINE FIELD IF NOT EXISTS notes ON TABLE subscription TYPE option<string>;
+        DEFINE FIELD OVERWRITE cost_idr ON TABLE subscription TYPE option<number | null>;
+        DEFINE FIELD OVERWRITE notes ON TABLE subscription TYPE option<string | null>;
 
         DEFINE INDEX IF NOT EXISTS account_category_idx ON TABLE account FIELDS category;
         DEFINE INDEX IF NOT EXISTS income_date_idx ON TABLE income FIELDS date;
