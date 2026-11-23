@@ -12,7 +12,7 @@
   import { DatePicker } from "$lib/components/ui/date-picker/index.js";
   import { PlusIcon as Plus, PencilSimpleIcon as Pencil } from "phosphor-svelte";
   import CategoryDropdown from "./CategoryDropdown.svelte";
-  import { formatIdr, getTodayDateStr } from "$lib/formatters.js";
+  import { formatIdr, formatNumberDots, getTodayDateStr } from "$lib/formatters.js";
   import { t } from "$lib/i18n/index.svelte.js";
   import type {
     Income,
@@ -74,6 +74,7 @@
   // Income form state
   let quickBitsM = $state<number>(50);
   let quickRate = $state<number | null>(null);
+  let quickRateStr = $state("");
   let quickIncomeSession = $state("");
   let quickIncomeDate = $state(getTodayDateStr());
   let quickIncomeNotes = $state("");
@@ -84,8 +85,77 @@
   // Expense form state
   let quickExpenseLabel = $state("");
   let quickExpenseAmount = $state(100000);
+  let quickExpenseAmountStr = $state(formatNumberDots(100000));
   let quickExpenseDate = $state(getTodayDateStr());
   let quickExpenseNotes = $state("");
+
+  function handleExpenseAmountInput(e: Event) {
+    const input = e.target as HTMLInputElement;
+    const raw = input.value;
+    const cursor = input.selectionStart ?? raw.length;
+    const digitsBeforeCursor = raw.slice(0, cursor).replace(/\D/g, "").length;
+
+    const cleanDigits = raw.replace(/\D/g, "");
+    if (!cleanDigits) {
+      quickExpenseAmountStr = "";
+      quickExpenseAmount = 0;
+      return;
+    }
+
+    const formatted = formatNumberDots(cleanDigits);
+    quickExpenseAmountStr = formatted;
+    quickExpenseAmount = parseInt(cleanDigits, 10);
+
+    requestAnimationFrame(() => {
+      let newCursor = 0;
+      let countedDigits = 0;
+      for (let i = 0; i < formatted.length; i++) {
+        if (countedDigits === digitsBeforeCursor) {
+          newCursor = i;
+          break;
+        }
+        if (/\d/.test(formatted[i])) {
+          countedDigits++;
+        }
+        newCursor = i + 1;
+      }
+      input.setSelectionRange(newCursor, newCursor);
+    });
+  }
+
+  function handleRateInput(e: Event) {
+    const input = e.target as HTMLInputElement;
+    const raw = input.value;
+    const cursor = input.selectionStart ?? raw.length;
+    const digitsBeforeCursor = raw.slice(0, cursor).replace(/\D/g, "").length;
+
+    const cleanDigits = raw.replace(/\D/g, "");
+    if (!cleanDigits) {
+      quickRateStr = "";
+      quickRate = null;
+      return;
+    }
+
+    const formatted = formatNumberDots(cleanDigits);
+    quickRateStr = formatted;
+    quickRate = parseInt(cleanDigits, 10);
+
+    requestAnimationFrame(() => {
+      let newCursor = 0;
+      let countedDigits = 0;
+      for (let i = 0; i < formatted.length; i++) {
+        if (countedDigits === digitsBeforeCursor) {
+          newCursor = i;
+          break;
+        }
+        if (/\d/.test(formatted[i])) {
+          countedDigits++;
+        }
+        newCursor = i + 1;
+      }
+      input.setSelectionRange(newCursor, newCursor);
+    });
+  }
 
   // Account form state
   let newAccountName = $state("");
@@ -106,6 +176,7 @@
             // Income item
             quickBitsM = itemAny.bits / 1_000_000;
             quickRate = itemAny.rate_per_million ?? null;
+            quickRateStr = quickRate ? formatNumberDots(quickRate) : "";
             quickIncomeDate = itemAny.date;
             quickIncomeSession = itemAny.session_label || "";
             quickIncomeNotes = itemAny.notes || "";
@@ -113,6 +184,7 @@
             // Expense item
             quickExpenseLabel = itemAny.label || "";
             quickExpenseAmount = itemAny.amount_idr || 0;
+            quickExpenseAmountStr = formatNumberDots(quickExpenseAmount);
             quickExpenseDate = itemAny.date;
             quickExpenseNotes = itemAny.notes || "";
           }
@@ -122,11 +194,13 @@
           lastLoadedEditId = null;
           quickBitsM = 50;
           quickRate = null;
+          quickRateStr = "";
           quickIncomeDate = getTodayDateStr();
           quickIncomeSession = "";
           quickIncomeNotes = "";
           quickExpenseLabel = "";
           quickExpenseAmount = 100000;
+          quickExpenseAmountStr = formatNumberDots(100000);
           quickExpenseDate = getTodayDateStr();
           quickExpenseNotes = "";
           newAccountName = "";
@@ -233,10 +307,11 @@
             </Label>
             <Input
               id="modal-rate"
-              type="number"
-              step="100"
-              placeholder={lastUsedRate ? t('dialog.ratePlaceholder', { rate: lastUsedRate }) : t('common.optional')}
-              bind:value={quickRate}
+              type="text"
+              inputmode="numeric"
+              placeholder={lastUsedRate ? t('dialog.ratePlaceholder', { rate: formatNumberDots(lastUsedRate) }) : t('common.optional')}
+              value={quickRateStr}
+              oninput={handleRateInput}
               class="font-mono"
             />
           </div>
@@ -297,7 +372,14 @@
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1">
             <Label for="modal-exp-amount">{t('dialog.amountIdr')}</Label>
-            <Input id="modal-exp-amount" type="number" step="5000" bind:value={quickExpenseAmount} class="font-mono" />
+            <Input
+              id="modal-exp-amount"
+              type="text"
+              inputmode="numeric"
+              value={quickExpenseAmountStr}
+              oninput={handleExpenseAmountInput}
+              class="font-mono"
+            />
           </div>
           <div class="space-y-1">
             <Label for="modal-exp-date">{t('dialog.date')}</Label>

@@ -3,6 +3,8 @@ import assert from 'node:assert';
 import {
   formatIdr,
   formatBits,
+  formatNumberDots,
+  parseDotsToNumber,
   calculateDaysLeft,
   calculateDaysLeftStr,
   calculateBuffTimeRemaining,
@@ -115,5 +117,22 @@ describe('Formatters and Utilities Unit Tests', () => {
 
     const in20Days = new Date(Date.now() + 20 * 24 * 60 * 60 * 1000).toISOString();
     assert.strictEqual(isExpiringSoon(in20Days), false);
+  });
+
+  test('formatNumberDots and parseDotsToNumber format and parse thousand dots correctly', () => {
+    assert.strictEqual(formatNumberDots(100000), '100.000');
+    assert.strictEqual(formatNumberDots(10000), '10.000');
+    assert.strictEqual(formatNumberDots(1500000), '1.500.000');
+    assert.strictEqual(formatNumberDots('100000'), '100.000');
+    assert.strictEqual(formatNumberDots(0), '0');
+    assert.strictEqual(formatNumberDots(''), '');
+    assert.strictEqual(formatNumberDots(null), '');
+    assert.strictEqual(formatNumberDots(undefined), '');
+
+    assert.strictEqual(parseDotsToNumber('100.000'), 100000);
+    assert.strictEqual(parseDotsToNumber('10.000'), 10000);
+    assert.strictEqual(parseDotsToNumber('1.500.000'), 1500000);
+    assert.strictEqual(parseDotsToNumber(''), 0);
+    assert.strictEqual(parseDotsToNumber(null), 0);
   });
 });

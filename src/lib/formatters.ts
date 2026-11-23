@@ -142,6 +142,31 @@ export function isExpired(
 }
 
 /**
+ * Formats a number or numeric string with dot thousands separators.
+ * Example: 100000 -> "100.000", 10000 -> "10.000", "" -> ""
+ */
+export function formatNumberDots(val?: number | string | null): string {
+  if (val === undefined || val === null || val === "") return "";
+  const cleanDigits = String(val).replace(/\D/g, "");
+  if (!cleanDigits) return "";
+  const num = parseInt(cleanDigits, 10);
+  if (isNaN(num)) return "";
+  return num.toLocaleString("id-ID");
+}
+
+/**
+ * Parses a dot-separated thousands string to an integer number.
+ * Example: "100.000" -> 100000, "10.000" -> 10000, "" -> 0
+ */
+export function parseDotsToNumber(val?: string | null): number {
+  if (!val) return 0;
+  const cleanDigits = String(val).replace(/\D/g, "");
+  if (!cleanDigits) return 0;
+  const num = parseInt(cleanDigits, 10);
+  return isNaN(num) ? 0 : num;
+}
+
+/**
  * Robustly converts any SurrealDB record ID (object or string) into a clean string.
  */
 export function toIdString(id: RecordIdLike | undefined): string {
