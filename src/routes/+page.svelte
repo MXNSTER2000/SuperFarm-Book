@@ -648,7 +648,7 @@
 
   <!-- 2. MAIN VIEWPORT -->
   <main
-    class="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6"
+    class="flex-1 max-w-[1600px] w-full mx-auto p-4 sm:p-5 lg:p-6 space-y-5 sm:space-y-6"
   >
     {#if loadError}
       <div
@@ -667,7 +667,7 @@
     {/if}
 
     <!-- DASHBOARD OVERVIEW -->
-    <div class="space-y-6">
+    <div class="space-y-5 sm:space-y-6">
       <!-- Page Title & Localized Date context -->
       <div>
         <h2
@@ -696,11 +696,11 @@
         >
           <!-- Card Header Toolbar -->
           <div
-            class="p-4 sm:p-5 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-border"
+            class="p-3.5 sm:p-4 md:p-5 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 border-b border-border"
           >
             <!-- Segmented Tabs -->
             <Tabs.List
-              class="h-9 p-1 bg-muted/60 border border-border rounded-lg inline-flex items-center gap-1"
+              class="h-9 p-1 bg-muted/60 border border-border rounded-lg inline-flex items-center gap-1 shrink-0 overflow-x-auto max-w-full"
             >
               <Tabs.Trigger value="income" class="text-xs px-3 py-1 gap-1.5 flex items-center">
                 <Coins class="w-3.5 h-3.5" />
@@ -723,8 +723,8 @@
             </Tabs.List>
 
             <!-- Search Bar & Add Entry Action -->
-            <div class="flex items-center gap-2.5">
-              <div class="relative w-full sm:w-60">
+            <div class="flex items-center gap-2 sm:gap-2.5 flex-wrap sm:flex-nowrap justify-end">
+              <div class="relative w-full sm:w-56 md:w-60 min-w-[180px]">
                 <Search
                   class="w-3.5 h-3.5 absolute left-3 top-2.5 text-muted-foreground pointer-events-none"
                 />

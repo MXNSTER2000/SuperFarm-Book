@@ -51,7 +51,7 @@
   </div>
 {:else}
   <div class="overflow-x-auto">
-    <Table.Root>
+    <Table.Root class="min-w-[720px]">
       <Table.Header>
         <Table.Row class="bg-muted/40 hover:bg-muted/40">
           <Table.Head class="w-36 text-xs font-semibold">{t('income.thDate')}</Table.Head>

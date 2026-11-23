@@ -10,12 +10,14 @@
     SunIcon as Sun,
     MoonIcon as Moon,
     TranslateIcon as Translate,
+    MagnifyingGlassPlusIcon as MagnifyingGlassPlus,
   } from "phosphor-svelte";
   import { Button } from "$lib/components/ui/button";
   import { Badge } from "$lib/components/ui/badge";
   import * as Select from "$lib/components/ui/select/index.js";
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
   import { theme } from "$lib/theme.svelte.js";
+  import { scale, SCALE_PRESETS } from "$lib/scale.svelte.js";
   import { i18n, t } from "$lib/i18n/index.svelte.js";
   import type { GameOption } from "$lib/types.js";
 
@@ -195,6 +197,46 @@
       <Tooltip.Content side="bottom" class="text-xs">
         <p class="font-semibold text-foreground">{t('topbar.dbTooltipTitle')}</p>
         <p class="text-[10.5px] text-muted-foreground">{t('topbar.dbTooltipDesc')}</p>
+      </Tooltip.Content>
+    </Tooltip.Root>
+
+    <!-- UI Scale Selector Dropdown -->
+    <Tooltip.Root>
+      <Tooltip.Trigger>
+        {#snippet child({ props })}
+          <div {...props}>
+            <Select.Root
+              value={String(scale.scale)}
+              onValueChange={(val: string) => {
+                if (val) scale.setScale(Number(val));
+              }}
+            >
+              <Select.Trigger
+                class="h-7 w-auto px-2 py-1 rounded-lg border-border bg-card/60 hover:bg-muted text-[11px] font-mono font-semibold text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-all cursor-pointer shadow-xs focus:ring-ring/40"
+              >
+                <MagnifyingGlassPlus class="w-3.5 h-3.5 text-primary" weight="bold" />
+                <span>{scale.scale}%</span>
+              </Select.Trigger>
+              <Select.Content class="w-32 p-1" align="end" sideOffset={6}>
+                {#each SCALE_PRESETS as preset}
+                  <Select.Item
+                    value={String(preset)}
+                    label={`${preset}%`}
+                    class="px-2.5 py-1.5 text-xs font-mono cursor-pointer flex justify-between items-center"
+                  >
+                    <span>{preset}%</span>
+                    {#if preset === 100}
+                      <span class="text-[9px] text-muted-foreground uppercase font-sans">def</span>
+                    {/if}
+                  </Select.Item>
+                {/each}
+              </Select.Content>
+            </Select.Root>
+          </div>
+        {/snippet}
+      </Tooltip.Trigger>
+      <Tooltip.Content side="bottom" class="text-xs">
+        {t('topbar.scaleTooltip')}
       </Tooltip.Content>
     </Tooltip.Root>
 

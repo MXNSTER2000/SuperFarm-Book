@@ -27,7 +27,7 @@
   } = $props();
 </script>
 
-<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5 sm:gap-4">
   <!-- 1. Total Bits Farmed -->
   <Card.Root class="shadow-xs border-border bg-card">
     <Card.Header class="pb-2">

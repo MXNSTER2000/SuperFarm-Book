@@ -160,7 +160,7 @@
   </div>
 
   <div class="overflow-x-auto">
-    <Table.Root>
+    <Table.Root class="min-w-[800px]">
       <Table.Header>
         <Table.Row class="bg-muted/40 hover:bg-muted/40">
           <Table.Head class="w-64 text-xs font-semibold">

@@ -34,6 +34,9 @@ export interface Translations {
   'topbar.themeToLight': string;
   'topbar.languageTooltip': string;
   'topbar.refreshTooltip': string;
+  'topbar.scale': string;
+  'topbar.scaleTooltip': string;
+  'topbar.resetScale': string;
   'topbar.gameAlertTitle': string;
   'topbar.gameAlertDesc': string;
   'topbar.comingSoonBadge': string;
