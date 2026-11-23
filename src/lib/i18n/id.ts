@@ -64,7 +64,7 @@ export const idTranslations: Translations = {
   'toolbar.exportExcel': 'Ekspor Excel',
   'toolbar.exporting': 'Mengekspor...',
   'toolbar.exportTooltip': 'Ekspor laporan keuangan lengkap dan data bot ke Excel (.xlsx)',
-  'toolbar.addEntry': '+ Tambah Data',
+  'toolbar.addEntry': 'Tambah Data',
   'toolbar.failedLoad': 'Gagal memuat data dashboard: {error}',
 
   // Categories
@@ -82,10 +82,10 @@ export const idTranslations: Translations = {
   'accounts.filterStock': 'Stok ({count})',
   'accounts.filterBanned': 'Banned ({count})',
   'accounts.showingBots': 'Menampilkan {displayed} dari {total} bot',
-  'accounts.thAccount': 'AKUN / BOT',
+  'accounts.thAccount': 'AKUN DIGIMON',
   'accounts.thCategory': 'KATEGORI',
   'accounts.thBuffs': 'BUFF AKTIF & SISA WAKTU',
-  'accounts.thSubscription': 'LANGGANAN / LISENSI',
+  'accounts.thSubscription': 'LANGGANAN BOT',
   'accounts.thActions': 'AKSI',
   'accounts.noNotes': 'Tanpa catatan',
   'accounts.noBuffs': 'Tidak ada buff aktif',
@@ -94,8 +94,8 @@ export const idTranslations: Translations = {
   'accounts.subTitle': 'Lisensi: {name}',
   'accounts.subStartRenews': 'Mulai: {start} · Diperbarui: {end}',
   'accounts.subFee': 'Biaya perpanjangan: {cost}',
-  'accounts.freeTier': 'Paket Gratis (Tanpa Lisensi)',
-  'accounts.storageMule': 'Hanya mule penyimpanan',
+  'accounts.freeTier': 'Tanpa langganan bot aktif',
+  'accounts.storageMule': 'Kosong',
   'accounts.subRenews': 'Perpanjang {date} ({days}h tersisa)',
   'accounts.manageTooltip': 'Atur buff, langganan, dan kategori',
   'accounts.deleteTooltip': 'Hapus akun dan semua timer',
@@ -169,8 +169,8 @@ export const idTranslations: Translations = {
   'dialog.accountName': 'Nama Akun / Bot',
   'dialog.accountNamePlaceholder': 'cth. Bot-02',
   'dialog.category': 'Kategori',
-  'dialog.accountNotes': 'Catatan Peran / Server',
-  'dialog.accountNotesPlaceholder': 'Akun Kedua · Lv. 92 (Asia/Jakarta)',
+  'dialog.accountNotes': 'Catatan (Opsional)',
+  'dialog.accountNotesPlaceholder': 'cth. Akun/Pc/Server',
   'dialog.saveAccount': 'Tambah Akun',
 
   // Account Operations Dialog
