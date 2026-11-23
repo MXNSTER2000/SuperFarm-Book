@@ -93,15 +93,11 @@
         <Tooltip.Root>
           <Tooltip.Trigger>
             {#snippet child({ props })}
-              <span
-                {...props}
-                class="text-[11px] text-muted-foreground font-mono cursor-default hover:text-foreground transition-colors"
-                >v1.1</span
-              >
+              <span {...props} class="text-[11px] text-muted-foreground font-mono cursor-default hover:text-foreground transition-colors">v1.1</span>
             {/snippet}
           </Tooltip.Trigger>
           <Tooltip.Content side="bottom" class="text-xs">
-            {t("topbar.versionTooltip")}
+            {t('topbar.versionTooltip')}
           </Tooltip.Content>
         </Tooltip.Root>
       </div>
@@ -111,7 +107,10 @@
   <!-- Right Cluster: Game Selector Dropdown + DB Status + Language Switcher + Theme Toggle + Refresh -->
   <div class="flex items-center gap-2.5 sm:gap-3">
     <!-- Game Selector Dropdown -->
-    <Select.Root value={selectedGame.id} onValueChange={handleSelectGame}>
+    <Select.Root
+      value={selectedGame.id}
+      onValueChange={handleSelectGame}
+    >
       <Select.Trigger
         class="h-8.5 w-auto px-2.5 py-1.5 rounded-lg border-border bg-card hover:bg-muted text-xs font-medium text-foreground flex items-center gap-2 transition-all cursor-pointer shadow-xs focus:ring-ring/40"
       >
@@ -137,7 +136,7 @@
         <div
           class="px-2.5 py-1 text-[10px] font-bold text-muted-foreground uppercase tracking-wider"
         >
-          {t("topbar.selectGame")}
+          {t('topbar.selectGame')}
         </div>
 
         {#each availableGames as game}
@@ -148,9 +147,7 @@
           >
             <div class="flex items-center justify-between w-full gap-2">
               <div class="space-y-0.5">
-                <div
-                  class="font-semibold text-xs flex items-center gap-1.5 text-foreground"
-                >
+                <div class="font-semibold text-xs flex items-center gap-1.5 text-foreground">
                   {game.name}
                 </div>
                 <div class="text-[10.5px] text-muted-foreground">
@@ -162,7 +159,7 @@
                   variant="outline"
                   class="h-4.5 px-1.5 text-[9px] font-semibold text-amber-600 dark:text-amber-400 border-amber-500/20 bg-amber-500/10 rounded shrink-0"
                 >
-                  {t("topbar.comingSoonBadge")}
+                  {t('topbar.comingSoonBadge')}
                 </Badge>
               {/if}
             </div>
@@ -176,7 +173,7 @@
           class="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
           onclick={onAddGame}
         >
-          {t("topbar.addGame")}
+          {t('topbar.addGame')}
         </button>
       </Select.Content>
     </Select.Root>
@@ -188,25 +185,18 @@
       <Tooltip.Trigger>
         {#snippet child({ props })}
           <div {...props}>
-            <Badge
-              variant="outline"
-              class="h-7 px-2 gap-1.5 text-[11px] font-medium text-muted-foreground border-border bg-card/60 cursor-default"
-            >
+            <Badge variant="outline" class="h-7 px-2 gap-1.5 text-[11px] font-medium text-muted-foreground border-border bg-card/60 cursor-default">
               <span
                 class="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(52,199,89,0.5)]"
               ></span>
-              <span class="hidden sm:inline">{t("topbar.dbStatus")}</span>
+              <span class="hidden sm:inline">{t('topbar.dbStatus')}</span>
             </Badge>
           </div>
         {/snippet}
       </Tooltip.Trigger>
       <Tooltip.Content side="bottom" class="text-xs">
-        <p class="font-semibold text-foreground">
-          {t("topbar.dbTooltipTitle")}
-        </p>
-        <p class="text-[10.5px] text-muted-foreground">
-          {t("topbar.dbTooltipDesc")}
-        </p>
+        <p class="font-semibold text-foreground">{t('topbar.dbTooltipTitle')}</p>
+        <p class="text-[10.5px] text-muted-foreground">{t('topbar.dbTooltipDesc')}</p>
       </Tooltip.Content>
     </Tooltip.Root>
 
@@ -224,10 +214,7 @@
               <Select.Trigger
                 class="h-7 w-auto px-2 py-1 rounded-lg border-border bg-card/60 hover:bg-muted text-[11px] font-mono font-semibold text-muted-foreground hover:text-foreground flex items-center gap-1.5 transition-all cursor-pointer shadow-xs focus:ring-ring/40"
               >
-                <MagnifyingGlassPlus
-                  class="w-3.5 h-3.5 text-primary"
-                  weight="bold"
-                />
+                <MagnifyingGlassPlus class="w-3.5 h-3.5 text-primary" weight="bold" />
                 <span>{scale.scale}%</span>
               </Select.Trigger>
               <Select.Content class="w-32 p-1" align="end" sideOffset={6}>
@@ -239,10 +226,7 @@
                   >
                     <span>{preset}%</span>
                     {#if preset === 100}
-                      <span
-                        class="text-[9px] text-muted-foreground uppercase font-sans"
-                        >def</span
-                      >
+                      <span class="text-[9px] text-muted-foreground uppercase font-sans">def</span>
                     {/if}
                   </Select.Item>
                 {/each}
@@ -252,7 +236,7 @@
         {/snippet}
       </Tooltip.Trigger>
       <Tooltip.Content side="bottom" class="text-xs">
-        {t("topbar.scaleTooltip")}
+        {t('topbar.scaleTooltip')}
       </Tooltip.Content>
     </Tooltip.Root>
 
@@ -269,14 +253,12 @@
             aria-label="Switch Language"
           >
             <Translate class="w-3.5 h-3.5 text-primary" weight="bold" />
-            <span class="text-[11px] font-bold tracking-wider"
-              >{i18n.current.toUpperCase()}</span
-            >
+            <span class="text-[11px] font-bold tracking-wider">{i18n.current.toUpperCase()}</span>
           </Button>
         {/snippet}
       </Tooltip.Trigger>
       <Tooltip.Content side="bottom" class="text-xs">
-        {t("topbar.languageTooltip")}
+        {t('topbar.languageTooltip')}
       </Tooltip.Content>
     </Tooltip.Root>
 
@@ -301,7 +283,7 @@
         {/snippet}
       </Tooltip.Trigger>
       <Tooltip.Content side="bottom">
-        {theme.isDark ? t("topbar.themeToLight") : t("topbar.themeToDark")}
+        {theme.isDark ? t('topbar.themeToLight') : t('topbar.themeToDark')}
       </Tooltip.Content>
     </Tooltip.Root>
 
@@ -322,7 +304,7 @@
         {/snippet}
       </Tooltip.Trigger>
       <Tooltip.Content side="bottom">
-        {t("topbar.refreshTooltip")}
+        {t('topbar.refreshTooltip')}
       </Tooltip.Content>
     </Tooltip.Root>
   </div>
