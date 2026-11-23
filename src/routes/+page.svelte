@@ -491,13 +491,15 @@
   async function handleCreateBuff(data: {
     name: string;
     period: string;
-    customExpiry: string;
-    cost: number;
+    startDate?: string;
+    endDate?: string;
+    customExpiry?: string;
+    cost?: number;
   }) {
     if (!data.name || !managingAccount?.id) return;
     try {
       const now = new Date();
-      const started_at = now.toISOString();
+      let started_at = now.toISOString();
       let expires_at = "";
       if (data.period === "weekly") {
         expires_at = new Date(
@@ -508,14 +510,18 @@
           now.getTime() + 30 * 24 * 60 * 60 * 1000,
         ).toISOString();
       } else {
-        if (!data.customExpiry) {
+        const endDateStr = data.endDate || data.customExpiry;
+        if (!endDateStr) {
           showAlert(
             t("alert.expiryRequiredTitle"),
             t("alert.expiryRequiredDesc"),
           );
           return;
         }
-        expires_at = new Date(data.customExpiry + "T23:59:59").toISOString();
+        if (data.startDate) {
+          started_at = new Date(data.startDate + "T00:00:00").toISOString();
+        }
+        expires_at = new Date(endDateStr + "T23:59:59").toISOString();
       }
 
       await api.createBuff({
@@ -524,7 +530,7 @@
         period: data.period,
         started_at,
         expires_at,
-        cost_idr: data.cost > 0 ? Number(data.cost) : null,
+        cost_idr: data.cost && data.cost > 0 ? Number(data.cost) : null,
       });
       await loadData();
     } catch (err) {
@@ -828,6 +834,7 @@
       onDeleteBuff={handleDeleteBuff}
       onCreateSubscription={handleCreateSubscription}
       onDeleteSubscription={handleDeleteSubscription}
+      onDeleteAccount={handleDeleteAccount}
     />
   {/if}
 

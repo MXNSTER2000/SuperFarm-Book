@@ -58,6 +58,7 @@
     onDeleteBuff = () => {},
     onCreateSubscription = () => {},
     onDeleteSubscription = () => {},
+    onDeleteAccount = undefined,
   }: {
     open: boolean;
     account: Account;
@@ -69,8 +70,10 @@
     onCreateBuff: (buffInput: {
       name: string;
       period: string;
-      customExpiry: string;
-      cost: number;
+      startDate?: string;
+      endDate?: string;
+      customExpiry?: string;
+      cost?: number;
     }) => void;
     onUpdateBuff: (buffInput: {
       id: RecordIdLike;
@@ -87,13 +90,15 @@
       cost: number;
     }) => void;
     onDeleteSubscription: (id: RecordIdLike) => void;
+    onDeleteAccount?: (id: RecordIdLike) => void;
   } = $props();
 
   // Buff form states
   let activeTab = $state("buffs");
   let buffName = $state("EXP Drop Buff");
   let buffPeriod = $state("weekly");
-  let buffCustomExpiry = $state(getDateStrOffset(7));
+  let buffStartDate = $state(getTodayDateStr());
+  let buffEndDate = $state(getDateStrOffset(7));
   let buffCost = $state(0);
   let editingBuffId = $state<RecordIdLike>(null);
 
@@ -101,7 +106,7 @@
   let subName = $state("");
   let subStartDate = $state(getTodayDateStr());
   let subEndDate = $state(getDateStrOffset(30));
-  let subCost = $state(150000);
+  let subCost = $state(0);
 
   // Track the loaded account/subscription so inputs are only initialized when
   // opening or switching context, preventing user input from being overwritten.
@@ -117,12 +122,12 @@
         subName = subscription.name;
         subStartDate = subscription.start_date;
         subEndDate = subscription.end_date;
-        subCost = subscription.cost_idr || 150000;
+        subCost = subscription.cost_idr || 0;
       } else {
         subName = `${account.name} VIP License`;
         subStartDate = getTodayDateStr();
         subEndDate = getDateStrOffset(30);
-        subCost = 150000;
+        subCost = 0;
       }
     }
   });
@@ -132,8 +137,15 @@
     buffName = b.name;
     buffPeriod = b.period || "weekly";
     buffCost = b.cost_idr || 0;
+    if (b.started_at) {
+      buffStartDate = b.started_at.split("T")[0];
+    } else {
+      buffStartDate = getTodayDateStr();
+    }
     if (b.expires_at) {
-      buffCustomExpiry = b.expires_at.split("T")[0];
+      buffEndDate = b.expires_at.split("T")[0];
+    } else {
+      buffEndDate = getDateStrOffset(7);
     }
   }
 
@@ -142,32 +154,42 @@
     buffName = "EXP Drop Buff";
     buffPeriod = "weekly";
     buffCost = 0;
-    buffCustomExpiry = getDateStrOffset(7);
+    buffStartDate = getTodayDateStr();
+    buffEndDate = getDateStrOffset(7);
   }
 
   function handleBuffSubmit() {
     if (!buffName) return;
 
     if (editingBuffId) {
-      if (!buffCustomExpiry) return;
+      if (!buffEndDate) return;
+      if (buffStartDate && buffEndDate && buffStartDate > buffEndDate) return;
       onUpdateBuff({
         id: editingBuffId,
         name: buffName,
         period: buffPeriod,
-        expires_at: new Date(buffCustomExpiry + "T23:59:59").toISOString(),
+        expires_at: new Date(buffEndDate + "T23:59:59").toISOString(),
         cost_idr: Number(buffCost) || null,
       });
       cancelEditBuff();
     } else {
-      if (buffPeriod === "custom" && !buffCustomExpiry) return;
+      if (buffPeriod === "custom") {
+        if (!buffStartDate || !buffEndDate) return;
+        if (buffStartDate > buffEndDate) return;
+      }
       onCreateBuff({
         name: buffName,
         period: buffPeriod,
-        customExpiry: buffCustomExpiry,
+        startDate: buffStartDate,
+        endDate: buffEndDate,
+        customExpiry: buffEndDate,
         cost: Number(buffCost) || 0,
       });
       buffName = "EXP Drop Buff";
+      buffPeriod = "weekly";
       buffCost = 0;
+      buffStartDate = getTodayDateStr();
+      buffEndDate = getDateStrOffset(7);
     }
   }
 
@@ -191,6 +213,16 @@
 >
   <Dialog.Content
     class="sm:max-w-lg bg-card border-border max-h-[90vh] overflow-y-auto"
+    onInteractOutside={(e) => {
+      if (document.querySelector('[data-confirm-dialog="true"]')) {
+        e.preventDefault();
+      }
+    }}
+    onEscapeKeydown={(e) => {
+      if (document.querySelector('[data-confirm-dialog="true"]')) {
+        e.preventDefault();
+      }
+    }}
   >
     <Dialog.Header>
       <div class="flex items-center justify-between pr-6">
@@ -207,6 +239,17 @@
             value={account.category || "active"}
             onValueChange={(newCat) => onUpdateCategory(account.id, newCat)}
           />
+          {#if onDeleteAccount}
+            <Button
+              variant="ghost"
+              size="icon"
+              class="h-7 w-7 text-muted-foreground hover:text-destructive rounded-md cursor-pointer ml-1"
+              onclick={() => onDeleteAccount(account.id)}
+              title={t('confirm.deleteAccountTitle')}
+            >
+              <Trash2 class="w-3.5 h-3.5" />
+            </Button>
+          {/if}
         </div>
       </div>
       <Dialog.Description class="text-xs text-muted-foreground">
@@ -266,62 +309,56 @@
             />
           </div>
 
-          <div class="grid grid-cols-2 gap-3">
-            <div class="space-y-1">
-              <Label for="modal-buff-period" class="text-xs">{t('operations.duration')}</Label>
-              <Select.Root
-                value={buffPeriod}
-                onValueChange={(val: string) => {
-                  if (val) buffPeriod = val;
-                }}
-              >
-                <Select.Trigger class="h-8.5 bg-background">
-                  <span class="text-xs">
-                    {buffPeriod === "weekly"
-                      ? t('operations.weekly')
-                      : buffPeriod === "monthly"
-                        ? t('operations.monthly')
-                        : t('operations.customDate')}
-                  </span>
-                </Select.Trigger>
-                <Select.Content>
-                  <Select.Item value="weekly" label={t('operations.weekly')}>
-                    {t('operations.weekly')}
-                  </Select.Item>
-                  <Select.Item value="monthly" label={t('operations.monthly')}>
-                    {t('operations.monthly')}
-                  </Select.Item>
-                  <Select.Item value="custom" label={t('operations.customDate')}>
-                    {t('operations.customDate')}
-                  </Select.Item>
-                </Select.Content>
-              </Select.Root>
-            </div>
-
-            <div class="space-y-1">
-              <Label for="modal-buff-cost" class="text-xs">
-                {t('operations.buffCost')}
-              </Label>
-              <Input
-                id="modal-buff-cost"
-                type="number"
-                bind:value={buffCost}
-                placeholder="0"
-                class="h-8.5 text-xs font-mono bg-background"
-              />
-            </div>
+          <div class="space-y-1">
+            <Label for="modal-buff-period" class="text-xs">{t('operations.duration')}</Label>
+            <Select.Root
+              value={buffPeriod}
+              onValueChange={(val: string) => {
+                if (val) buffPeriod = val;
+              }}
+            >
+              <Select.Trigger class="h-8.5 bg-background">
+                <span class="text-xs">
+                  {buffPeriod === "weekly"
+                    ? t('operations.weekly')
+                    : buffPeriod === "monthly"
+                      ? t('operations.monthly')
+                      : t('operations.customDate')}
+                </span>
+              </Select.Trigger>
+              <Select.Content>
+                <Select.Item value="weekly" label={t('operations.weekly')}>
+                  {t('operations.weekly')}
+                </Select.Item>
+                <Select.Item value="monthly" label={t('operations.monthly')}>
+                  {t('operations.monthly')}
+                </Select.Item>
+                <Select.Item value="custom" label={t('operations.customDate')}>
+                  {t('operations.customDate')}
+                </Select.Item>
+              </Select.Content>
+            </Select.Root>
           </div>
 
           {#if buffPeriod === "custom" || editingBuffId}
-            <div class="space-y-1">
-              <Label for="modal-buff-custom-exp" class="text-xs">
-                {t('operations.expiresOn')}
-              </Label>
-              <DatePicker
-                id="modal-buff-custom-exp"
-                bind:value={buffCustomExpiry}
-                class="h-8.5 text-xs bg-background"
-              />
+            <div class="grid grid-cols-2 gap-3">
+              <div class="space-y-1">
+                <Label for="modal-buff-start" class="text-xs">{t('operations.startDate')}</Label>
+                <DatePicker
+                  id="modal-buff-start"
+                  bind:value={buffStartDate}
+                  class="h-8.5 text-xs bg-background"
+                />
+              </div>
+
+              <div class="space-y-1">
+                <Label for="modal-buff-end" class="text-xs">{t('operations.endDate')}</Label>
+                <DatePicker
+                  id="modal-buff-end"
+                  bind:value={buffEndDate}
+                  class="h-8.5 text-xs bg-background"
+                />
+              </div>
             </div>
           {/if}
 
@@ -374,9 +411,11 @@
                         >({buff.period})</span
                       >
                     </div>
-                    <div class="text-[11px] text-muted-foreground">
-                      {t('operations.cost', { cost: buff.cost_idr ? formatIdr(buff.cost_idr) : t('common.free') })}
-                    </div>
+                    {#if buff.cost_idr}
+                      <div class="text-[11px] text-muted-foreground">
+                        {t('operations.cost', { cost: formatIdr(buff.cost_idr) })}
+                      </div>
+                    {/if}
                   </div>
 
                   <div class="flex items-center gap-1.5 shrink-0">
@@ -497,19 +536,6 @@
                 class="h-8.5 text-xs bg-background"
               />
             </div>
-          </div>
-
-          <div class="space-y-1">
-            <Label for="modal-sub-cost" class="text-xs">
-              {t('operations.monthlyCost')}
-            </Label>
-            <Input
-              id="modal-sub-cost"
-              type="number"
-              step="5000"
-              bind:value={subCost}
-              class="h-8.5 text-xs font-mono bg-background"
-            />
           </div>
 
           <Button

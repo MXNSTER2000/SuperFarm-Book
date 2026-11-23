@@ -184,7 +184,7 @@ export const idTranslations: Translations = {
   'operations.duration': 'Durasi',
   'operations.weekly': 'Mingguan (7 Hari)',
   'operations.monthly': 'Bulanan (30 Hari)',
-  'operations.customDate': 'Tanggal Kedaluwarsa Khusus',
+  'operations.customDate': 'Durasi Khusus',
   'operations.buffCost': 'Biaya (IDR - Opsional)',
   'operations.expiresOn': 'Kedaluwarsa Pada',
   'operations.applyBuff': 'Terapkan Buff',

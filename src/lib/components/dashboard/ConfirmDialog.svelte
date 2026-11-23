@@ -45,7 +45,11 @@
 </script>
 
 <Dialog.Root bind:open>
-  <Dialog.Content class="sm:max-w-md bg-card border-border shadow-xl">
+  <Dialog.Content
+    data-confirm-dialog="true"
+    class="z-[100] sm:max-w-md bg-card border-border shadow-2xl"
+    overlayClass="z-[99]"
+  >
     <Dialog.Header>
       <div class="flex items-start gap-3">
         {#if confirmVariant === "destructive"}

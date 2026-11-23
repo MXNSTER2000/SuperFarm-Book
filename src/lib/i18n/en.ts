@@ -184,7 +184,7 @@ export const enTranslations: Translations = {
   'operations.duration': 'Duration',
   'operations.weekly': 'Weekly (7 Days)',
   'operations.monthly': 'Monthly (30 Days)',
-  'operations.customDate': 'Custom Expiry Date',
+  'operations.customDate': 'Custom Duration',
   'operations.buffCost': 'Cost (IDR - Optional)',
   'operations.expiresOn': 'Expires On',
   'operations.applyBuff': 'Apply Buff',
