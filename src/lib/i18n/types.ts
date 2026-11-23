@@ -11,14 +11,7 @@ export interface Translations {
   'common.retry': string;
   'common.filter': string;
   'common.searchPlaceholder': string;
-  'common.all': string;
-  'common.total': string;
-  'common.actions': string;
-  'common.date': string;
-  'common.notes': string;
   'common.optional': string;
-  'common.none': string;
-  'common.free': string;
   'common.ok': string;
   'common.confirmAction': string;
   'common.proceedConfirm': string;
@@ -34,11 +27,7 @@ export interface Translations {
   'topbar.themeToLight': string;
   'topbar.languageTooltip': string;
   'topbar.refreshTooltip': string;
-  'topbar.scale': string;
   'topbar.scaleTooltip': string;
-  'topbar.resetScale': string;
-  'topbar.gameAlertTitle': string;
-  'topbar.gameAlertDesc': string;
   'topbar.comingSoonBadge': string;
   'topbar.comingSoonTitle': string;
   'topbar.comingSoonDesc': string;
@@ -189,8 +178,6 @@ export interface Translations {
   'operations.weekly': string;
   'operations.monthly': string;
   'operations.customDate': string;
-  'operations.buffCost': string;
-  'operations.expiresOn': string;
   'operations.applyBuff': string;
   'operations.updateBuff': string;
   'operations.activeBuffsHeading': string;
@@ -206,7 +193,6 @@ export interface Translations {
   'operations.subNamePlaceholder': string;
   'operations.startDate': string;
   'operations.endDate': string;
-  'operations.monthlyCost': string;
   'operations.saveSub': string;
   'operations.unlicensed': string;
 
