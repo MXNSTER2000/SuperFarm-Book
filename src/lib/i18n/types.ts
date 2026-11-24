@@ -206,6 +206,31 @@ export interface Translations {
   'operations.saveSub': string;
   'operations.unlicensed': string;
 
+  // Period Filter
+  'filter.period': string;
+  'filter.all': string;
+  'filter.daily': string;
+  'filter.weekly': string;
+  'filter.monthly': string;
+  'filter.custom': string;
+  'filter.today': string;
+  'filter.thisWeek': string;
+  'filter.thisMonth': string;
+  'filter.prevDay': string;
+  'filter.nextDay': string;
+  'filter.prevWeek': string;
+  'filter.nextWeek': string;
+  'filter.prevMonth': string;
+  'filter.nextMonth': string;
+  'filter.pickDate': string;
+  'filter.startDate': string;
+  'filter.endDate': string;
+  'filter.reset': string;
+  'filter.activePeriod': string;
+  'filter.matchingCount': string;
+  'filter.allDataBadge': string;
+  'filter.customRangeDesc': string;
+
   // DatePicker
   'datePicker.selectDate': string;
   'datePicker.clear': string;

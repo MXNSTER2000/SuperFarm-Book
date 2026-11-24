@@ -29,6 +29,7 @@
 
   // Section Components
   import TopBar from "$lib/components/dashboard/TopBar.svelte";
+  import PeriodFilter from "$lib/components/dashboard/PeriodFilter.svelte";
   import KpiGrid from "$lib/components/dashboard/KpiGrid.svelte";
   import AccountsTable from "$lib/components/dashboard/AccountsTable.svelte";
   import IncomeTable from "$lib/components/dashboard/IncomeTable.svelte";
@@ -36,6 +37,16 @@
   import AccountOperations from "$lib/components/dashboard/AccountOperations.svelte";
   import AddEntryDialog from "$lib/components/dashboard/AddEntryDialog.svelte";
   import ConfirmDialog from "$lib/components/dashboard/ConfirmDialog.svelte";
+  import {
+    type PeriodMode,
+    type DateFilterRange,
+    getAllRange,
+    getDailyRange,
+    getWeeklyRange,
+    getMonthlyRange,
+    getCustomRange,
+    filterByDateRange,
+  } from "$lib/dateFilter.js";
 
   // Stack UI Primitives
   import * as Card from "$lib/components/ui/card";
@@ -64,6 +75,12 @@
   let nowTick = $state(new Date());
   let loadError = $state<string | null>(null);
 
+  // Period Filter reactive state
+  let periodMode = $state<PeriodMode>("all");
+  let filterRefDate = $state<Date>(new Date());
+  let customStartDate = $state<string>("");
+  let customEndDate = $state<string>("");
+
   // Game Selector active state
   let selectedGame = $state<GameOption>({
     id: "dsr",
@@ -88,9 +105,9 @@
     try {
       const savedFileName = await exportDashboardToExcel({
         game: selectedGame,
-        summary,
-        income: incomeList,
-        expenses: expenseList,
+        summary: periodSummary,
+        income: isPeriodFiltered ? dateFilteredIncome : incomeList,
+        expenses: isPeriodFiltered ? dateFilteredExpenses : expenseList,
         accounts,
         buffs: buffsList,
         subscriptions: subsList,
@@ -174,8 +191,91 @@
   let subsList = $state<Subscription[]>([]);
 
   // ==========================================
-  // Filtered Derived Lists for Search
+  // Filtered Derived Lists (Date Range + Search)
   // ==========================================
+  let activeDateRange = $derived.by<DateFilterRange>(() => {
+    if (periodMode === "daily") {
+      return getDailyRange(filterRefDate, i18n.current);
+    }
+    if (periodMode === "weekly") {
+      return getWeeklyRange(filterRefDate, i18n.current);
+    }
+    if (periodMode === "monthly") {
+      return getMonthlyRange(filterRefDate, i18n.current);
+    }
+    if (periodMode === "custom") {
+      return getCustomRange(customStartDate, customEndDate, i18n.current);
+    }
+    return getAllRange(i18n.current);
+  });
+
+  let isPeriodFiltered = $derived(
+    periodMode !== "all" &&
+      (activeDateRange.startDate !== null || activeDateRange.endDate !== null),
+  );
+
+  let dateFilteredIncome = $derived(
+    filterByDateRange(incomeList, activeDateRange),
+  );
+
+  let dateFilteredExpenses = $derived(
+    filterByDateRange(expenseList, activeDateRange),
+  );
+
+  // Period Summary Recalculations for KPI Grid
+  let periodTotalBits = $derived(
+    dateFilteredIncome.reduce((acc, cur) => acc + cur.bits, 0),
+  );
+
+  let periodBitsSold = $derived(
+    dateFilteredIncome
+      .filter((inc) => inc.rate_per_million && inc.rate_per_million > 0)
+      .reduce((acc, cur) => acc + cur.bits, 0),
+  );
+
+  let periodBitsUnsold = $derived(
+    dateFilteredIncome
+      .filter((inc) => !inc.rate_per_million || inc.rate_per_million <= 0)
+      .reduce((acc, cur) => acc + cur.bits, 0),
+  );
+
+  let periodIncomeTotalIdr = $derived(
+    dateFilteredIncome.reduce(
+      (sum, inc) =>
+        sum +
+        (inc.rate_per_million && inc.rate_per_million > 0
+          ? (inc.bits / 1_000_000) * inc.rate_per_million
+          : 0),
+      0,
+    ),
+  );
+
+  let periodExpenseTotalIdr = $derived(
+    dateFilteredExpenses.reduce((sum, exp) => sum + exp.amount_idr, 0),
+  );
+
+  let periodSummary = $derived<BitFarmSummary>({
+    total_bits: isPeriodFiltered ? periodTotalBits : summary.total_bits,
+    total_bits_sold: isPeriodFiltered
+      ? periodBitsSold
+      : summary.total_bits_sold,
+    total_bits_unsold: isPeriodFiltered
+      ? periodBitsUnsold
+      : summary.total_bits_unsold,
+    total_income_idr: isPeriodFiltered
+      ? periodIncomeTotalIdr
+      : summary.total_income_idr,
+    total_expenses_idr: isPeriodFiltered
+      ? periodExpenseTotalIdr
+      : summary.total_expenses_idr,
+    net_profit_idr: isPeriodFiltered
+      ? periodIncomeTotalIdr - periodExpenseTotalIdr
+      : summary.net_profit_idr,
+    expiring_buffs_count: summary.expiring_buffs_count,
+    active_subscriptions_count: summary.active_subscriptions_count,
+    last_used_rate: summary.last_used_rate,
+  });
+
   let filteredAccounts = $derived(
     accounts.filter((a) =>
       searchQuery
@@ -186,7 +286,7 @@
   );
 
   let filteredIncome = $derived(
-    incomeList.filter((inc) =>
+    dateFilteredIncome.filter((inc) =>
       searchQuery
         ? (inc.session_label &&
             inc.session_label
@@ -200,7 +300,7 @@
   );
 
   let filteredExpenses = $derived(
-    expenseList.filter((exp) =>
+    dateFilteredExpenses.filter((exp) =>
       searchQuery
         ? exp.label.toLowerCase().includes(searchQuery.toLowerCase()) ||
           exp.date.includes(searchQuery) ||
@@ -214,7 +314,7 @@
     filteredIncome.reduce(
       (sum, inc) =>
         sum +
-        (inc.rate_per_million
+        (inc.rate_per_million && inc.rate_per_million > 0
           ? (inc.bits / 1_000_000) * inc.rate_per_million
           : 0),
       0,
@@ -445,7 +545,11 @@
     });
   }
 
-  async function handleCreateAccount(data: { name: string; notes?: string; category?: AccountCategory }) {
+  async function handleCreateAccount(data: {
+    name: string;
+    notes?: string;
+    category?: AccountCategory;
+  }) {
     if (!data.name) return;
     try {
       await api.createAccount({
@@ -460,7 +564,10 @@
     }
   }
 
-  async function handleUpdateAccountCategory(id: RecordIdLike, category: AccountCategory) {
+  async function handleUpdateAccountCategory(
+    id: RecordIdLike,
+    category: AccountCategory,
+  ) {
     try {
       await api.updateAccountCategory(id, category);
       await loadData();
@@ -684,9 +791,26 @@
 
       <!-- 4-Card Overview KPI Grid -->
       <KpiGrid
-        {summary}
-        incomeCount={incomeList.length}
-        expensesCount={expenseList.length}
+        summary={periodSummary}
+        incomeCount={dateFilteredIncome.length}
+        expensesCount={dateFilteredExpenses.length}
+      />
+
+      <!-- Period Filter Bar (Diatas Tabel) -->
+      <PeriodFilter
+        bind:mode={periodMode}
+        bind:refDate={filterRefDate}
+        bind:customStartDate
+        bind:customEndDate
+        activeRange={activeDateRange}
+        incomeCount={dateFilteredIncome.length}
+        expensesCount={dateFilteredExpenses.length}
+        onReset={() => {
+          periodMode = "all";
+          filterRefDate = new Date();
+          customStartDate = "";
+          customEndDate = "";
+        }}
       />
 
       <!-- Main Card with Segmented Controls Tabs -->
@@ -704,15 +828,24 @@
             <Tabs.List
               class="h-9 p-1 bg-muted/60 border border-border rounded-lg inline-flex items-center gap-1 shrink-0 overflow-x-auto max-w-full"
             >
-              <Tabs.Trigger value="income" class="text-xs px-3 py-1 gap-1.5 flex items-center">
+              <Tabs.Trigger
+                value="income"
+                class="text-xs px-3 py-1 gap-1.5 flex items-center"
+              >
                 <Coins class="w-3.5 h-3.5" />
                 <span>{t("tabs.income")}</span>
               </Tabs.Trigger>
-              <Tabs.Trigger value="expenses" class="text-xs px-3 py-1 gap-1.5 flex items-center">
+              <Tabs.Trigger
+                value="expenses"
+                class="text-xs px-3 py-1 gap-1.5 flex items-center"
+              >
                 <Receipt class="w-3.5 h-3.5" />
                 <span>{t("tabs.expenses")}</span>
               </Tabs.Trigger>
-              <Tabs.Trigger value="accounts" class="text-xs px-3 py-1 gap-1.5 flex items-center">
+              <Tabs.Trigger
+                value="accounts"
+                class="text-xs px-3 py-1 gap-1.5 flex items-center"
+              >
                 <Bot class="w-3.5 h-3.5" />
                 <span>{t("tabs.accounts")}</span>
                 <Badge
@@ -725,7 +858,9 @@
             </Tabs.List>
 
             <!-- Search Bar & Add Entry Action -->
-            <div class="flex items-center gap-2 sm:gap-2.5 flex-wrap sm:flex-nowrap justify-end">
+            <div
+              class="flex items-center gap-2 sm:gap-2.5 flex-wrap sm:flex-nowrap justify-end"
+            >
               <div class="relative w-full sm:w-56 md:w-60 min-w-[180px]">
                 <Search
                   class="w-3.5 h-3.5 absolute left-3 top-2.5 text-muted-foreground pointer-events-none"
@@ -750,8 +885,14 @@
                       disabled={exporting}
                       aria-label="Export to Excel"
                     >
-                      <FileXls class="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-                      <span>{exporting ? t("toolbar.exporting") : t("toolbar.exportExcel")}</span>
+                      <FileXls
+                        class="w-4 h-4 text-emerald-600 dark:text-emerald-400"
+                      />
+                      <span
+                        >{exporting
+                          ? t("toolbar.exporting")
+                          : t("toolbar.exportExcel")}</span
+                      >
                     </Button>
                   {/snippet}
                 </Tooltip.Trigger>
@@ -789,6 +930,7 @@
             <IncomeTable
               incomeList={filteredIncome}
               totalIncomeIdr={filteredIncomeTotalIdr}
+              periodLabel={isPeriodFiltered ? activeDateRange.label : ""}
               onEditIncome={handleEditIncome}
               onDeleteIncome={handleDeleteIncome}
             />
@@ -799,6 +941,7 @@
             <ExpensesTable
               expenseList={filteredExpenses}
               totalExpensesIdr={filteredExpenseTotalIdr}
+              periodLabel={isPeriodFiltered ? activeDateRange.label : ""}
               onEditExpense={handleEditExpense}
               onDeleteExpense={handleDeleteExpense}
             />

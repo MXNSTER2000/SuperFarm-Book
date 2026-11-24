@@ -7,7 +7,13 @@
   import * as Table from "$lib/components/ui/table";
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
   import { Button } from "$lib/components/ui/button";
-  import { ReceiptIcon as Receipt, TrashIcon as Trash2, PencilSimpleIcon as Pencil } from "phosphor-svelte";
+  import { Badge } from "$lib/components/ui/badge";
+  import {
+    ReceiptIcon as Receipt,
+    TrashIcon as Trash2,
+    PencilSimpleIcon as Pencil,
+    CalendarBlank,
+  } from "phosphor-svelte";
   import TablePagination from "./TablePagination.svelte";
   import { formatIdr } from "$lib/formatters.js";
   import { t } from "$lib/i18n/index.svelte.js";
@@ -16,11 +22,13 @@
   let {
     expenseList = [],
     totalExpensesIdr = 0,
+    periodLabel = "",
     onEditExpense = () => {},
     onDeleteExpense = () => {},
   }: {
     expenseList: Expense[];
     totalExpensesIdr: number;
+    periodLabel?: string;
     onEditExpense?: (exp: Expense) => void;
     onDeleteExpense: (id: RecordIdLike) => void;
   } = $props();
@@ -49,6 +57,25 @@
     <p class="text-sm">{t('expenses.empty')}</p>
   </div>
 {:else}
+  {#if periodLabel}
+    <div
+      class="px-4 py-2 bg-muted/15 border-b border-border flex items-center justify-between gap-3 text-xs flex-wrap"
+    >
+      <div class="flex items-center gap-2">
+        <Badge
+          variant="outline"
+          class="h-7 px-2.5 text-[11px] font-normal bg-background/50 border-border text-muted-foreground flex items-center gap-1.5"
+        >
+          <CalendarBlank class="w-3 h-3 text-primary" />
+          <span>{periodLabel}</span>
+        </Badge>
+      </div>
+      <div class="text-xs text-muted-foreground font-mono">
+        {t('expenses.showing', { count: expenseList.length })}
+      </div>
+    </div>
+  {/if}
+
   <div class="overflow-x-auto">
     <Table.Root class="min-w-[700px]">
       <Table.Header>
