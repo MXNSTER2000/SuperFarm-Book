@@ -96,7 +96,7 @@
         <Tooltip.Root>
           <Tooltip.Trigger>
             {#snippet child({ props })}
-              <span {...props} class="text-[11px] text-muted-foreground font-mono cursor-default hover:text-foreground transition-colors">v1.1</span>
+              <span {...props} class="text-[11px] text-muted-foreground font-mono cursor-default hover:text-foreground transition-colors">v1.2.1</span>
             {/snippet}
           </Tooltip.Trigger>
           <Tooltip.Content side="bottom" class="text-xs">

@@ -508,7 +508,7 @@ export async function buildExcelWorkbook(
   sheetSummary.getCell("B4").value = "Generated On:";
   sheetSummary.getCell("C4").value = new Date().toLocaleString();
   sheetSummary.getCell("B5").value = "Exported Engine:";
-  sheetSummary.getCell("C5").value = "SurrealDB Local · Super Farm Client v1.1";
+  sheetSummary.getCell("C5").value = "SurrealDB Local · Super Farm Client v1.2.1";
 
   ["B3", "B4", "B5"].forEach((addr) => {
     sheetSummary.getCell(addr).font = { name: "Segoe UI", size: 9, bold: true, color: { argb: "FF64748B" } };
