@@ -31,6 +31,14 @@ pub struct UpdateAccountCategoryInput {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateAccountInput {
+    pub id: String,
+    pub name: String,
+    pub notes: Option<String>,
+    pub category: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Income {
     pub id: Option<RecordId>,
     pub date: String,                  // YYYY-MM-DD
@@ -158,4 +166,88 @@ pub struct BitFarmSummary {
     pub expiring_buffs_count: usize,
     pub active_subscriptions_count: usize,
     pub last_used_rate: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BackupAccount {
+    pub id: String,
+    pub name: String,
+    pub notes: Option<String>,
+    pub category: Option<String>,
+    pub active: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BackupIncome {
+    pub id: String,
+    pub date: String,
+    pub session_label: Option<String>,
+    pub bits: f64,
+    pub rate_per_million: Option<f64>,
+    pub notes: Option<String>,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BackupExpense {
+    pub id: String,
+    pub date: String,
+    pub label: String,
+    pub amount_idr: f64,
+    pub notes: Option<String>,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BackupBuff {
+    pub id: String,
+    pub account_id: String,
+    pub name: String,
+    pub period: String,
+    pub started_at: String,
+    pub expires_at: String,
+    pub cost_idr: Option<f64>,
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct BackupSubscription {
+    pub id: String,
+    pub account_id: String,
+    pub name: String,
+    pub start_date: String,
+    pub end_date: String,
+    pub cost_idr: Option<f64>,
+    pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DatabaseBackup {
+    pub version: u32,
+    pub app_version: String,
+    pub exported_at: String,
+    pub settings: Vec<Settings>,
+    pub accounts: Vec<BackupAccount>,
+    pub income: Vec<BackupIncome>,
+    pub expenses: Vec<BackupExpense>,
+    pub buffs: Vec<BackupBuff>,
+    pub subscriptions: Vec<BackupSubscription>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ImportBackupResult {
+    pub backup_folder: String,
+    pub accounts: usize,
+    pub income: usize,
+    pub expenses: usize,
+    pub buffs: usize,
+    pub subscriptions: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RepairDatabaseResult {
+    pub backup_folder: String,
+    pub restored_accounts: usize,
 }

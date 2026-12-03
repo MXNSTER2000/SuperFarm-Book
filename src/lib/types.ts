@@ -30,6 +30,13 @@ export interface UpdateAccountCategoryInput {
   category: AccountCategory;
 }
 
+export interface UpdateAccountInput {
+  id: RecordIdLike;
+  name: string;
+  notes?: string | null;
+  category: AccountCategory;
+}
+
 export interface Income {
   id: RecordIdLike;
   date: string;
@@ -115,4 +122,70 @@ export interface GameOption {
   code: string;
   initial: string;
   active: boolean;
+}
+
+export interface DatabaseBackup {
+  version: number;
+  app_version: string;
+  exported_at: string;
+  settings: Array<{ farm_name: string; last_used_rate?: number | null }>;
+  accounts: Array<{
+    id: string;
+    name: string;
+    notes?: string | null;
+    category?: string | null;
+    active: boolean;
+    created_at: string;
+    updated_at: string;
+  }>;
+  income: Array<{
+    id: string;
+    date: string;
+    session_label?: string | null;
+    bits: number;
+    rate_per_million?: number | null;
+    notes?: string | null;
+    created_at: string;
+  }>;
+  expenses: Array<{
+    id: string;
+    date: string;
+    label: string;
+    amount_idr: number;
+    notes?: string | null;
+    created_at: string;
+  }>;
+  buffs: Array<{
+    id: string;
+    account_id: string;
+    name: string;
+    period: string;
+    started_at: string;
+    expires_at: string;
+    cost_idr?: number | null;
+    notes?: string | null;
+  }>;
+  subscriptions: Array<{
+    id: string;
+    account_id: string;
+    name: string;
+    start_date: string;
+    end_date: string;
+    cost_idr?: number | null;
+    notes?: string | null;
+  }>;
+}
+
+export interface ImportBackupResult {
+  backup_folder: string;
+  accounts: number;
+  income: number;
+  expenses: number;
+  buffs: number;
+  subscriptions: number;
+}
+
+export interface RepairDatabaseResult {
+  backup_folder: string;
+  restored_accounts: number;
 }

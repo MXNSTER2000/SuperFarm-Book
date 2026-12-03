@@ -13,7 +13,8 @@ pub fn run() {
                 .app_data_dir()
                 .unwrap_or_else(|_| std::path::PathBuf::from("./data"));
 
-            let db = tauri::async_runtime::block_on(db::init_db(app_data_dir))?;
+            let db = tauri::async_runtime::block_on(db::init_db(app_data_dir.clone()))?;
+            app.manage(db::AppDataDir(app_data_dir));
             app.manage(db);
 
             Ok(())
@@ -22,8 +23,12 @@ pub fn run() {
             commands::get_summary,
             commands::get_accounts,
             commands::create_account,
+            commands::update_account,
             commands::update_account_category,
             commands::delete_account,
+            commands::repair_corrupted_accounts,
+            commands::export_backup_json,
+            commands::import_backup_json,
             commands::get_income_list,
             commands::create_income,
             commands::update_income,

@@ -9,7 +9,7 @@
   import * as Tooltip from "$lib/components/ui/tooltip/index.js";
   import { Button } from "$lib/components/ui/button";
   import { Badge } from "$lib/components/ui/badge";
-  import { RobotIcon as Bot, TrashIcon as Trash2 } from "phosphor-svelte";
+  import { RobotIcon as Bot, TrashIcon as Trash2, PencilSimpleIcon as Pencil } from "phosphor-svelte";
   import CategoryDropdown from "./CategoryDropdown.svelte";
   import TablePagination from "./TablePagination.svelte";
   import {
@@ -35,6 +35,7 @@
     subscriptions = [],
     now = new Date(),
     onManageAccount = () => {},
+    onEditAccount = () => {},
     onUpdateCategory = () => {},
     onDeleteAccount = () => {},
   }: {
@@ -43,6 +44,7 @@
     subscriptions: Subscription[];
     now?: Date;
     onManageAccount: (acc: Account) => void;
+    onEditAccount?: (acc: Account) => void;
     onUpdateCategory?: (id: RecordIdLike, category: AccountCategory) => void;
     onDeleteAccount: (id: RecordIdLike) => void;
   } = $props();
@@ -309,6 +311,26 @@
                   </Tooltip.Trigger>
                   <Tooltip.Content side="top">
                     {t('accounts.manageTooltip')}
+                  </Tooltip.Content>
+                </Tooltip.Root>
+
+                <Tooltip.Root>
+                  <Tooltip.Trigger>
+                    {#snippet child({ props })}
+                      <Button
+                        {...props}
+                        variant="ghost"
+                        size="icon"
+                        class="h-7 w-7 text-muted-foreground hover:text-foreground rounded-md cursor-pointer"
+                        onclick={() => onEditAccount(acc)}
+                        aria-label="Edit account"
+                      >
+                        <Pencil class="w-3.5 h-3.5" />
+                      </Button>
+                    {/snippet}
+                  </Tooltip.Trigger>
+                  <Tooltip.Content side="top">
+                    {t('accounts.editTooltip')}
                   </Tooltip.Content>
                 </Tooltip.Root>
 

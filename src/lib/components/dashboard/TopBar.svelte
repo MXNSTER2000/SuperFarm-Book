@@ -11,6 +11,7 @@
     MoonIcon as Moon,
     TranslateIcon as Translate,
     MagnifyingGlassPlusIcon as MagnifyingGlassPlus,
+    FloppyDisk,
   } from "phosphor-svelte";
   import { Button } from "$lib/components/ui/button";
   import { Badge } from "$lib/components/ui/badge";
@@ -27,12 +28,14 @@
     onRefresh = () => {},
     onAddGame = () => {},
     onSelectComingSoon = () => {},
+    onOpenBackup = () => {},
   }: {
     loading?: boolean;
     selectedGame: GameOption;
     onRefresh?: () => void;
     onAddGame?: () => void;
     onSelectComingSoon?: (game: GameOption) => void;
+    onOpenBackup?: () => void;
   } = $props();
 
   const availableGames: GameOption[] = [
@@ -305,6 +308,28 @@
       </Tooltip.Trigger>
       <Tooltip.Content side="bottom">
         {t('topbar.refreshTooltip')}
+      </Tooltip.Content>
+    </Tooltip.Root>
+
+    <!-- Backup & Restore JSON Dialog Button -->
+    <Tooltip.Root>
+      <Tooltip.Trigger>
+        {#snippet child({ props })}
+          <Button
+            {...props}
+            variant="ghost"
+            size="sm"
+            class="h-7 px-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted cursor-pointer transition-colors flex items-center gap-1 text-xs font-medium"
+            onclick={onOpenBackup}
+            aria-label="Backup and Restore JSON"
+          >
+            <FloppyDisk class="w-3.5 h-3.5 text-primary" weight="bold" />
+            <span class="hidden sm:inline text-[11px]">{t('topbar.backupBtn')}</span>
+          </Button>
+        {/snippet}
+      </Tooltip.Trigger>
+      <Tooltip.Content side="bottom">
+        {t('topbar.backupTooltip')}
       </Tooltip.Content>
     </Tooltip.Root>
   </div>

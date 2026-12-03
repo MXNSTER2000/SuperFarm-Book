@@ -15,6 +15,7 @@
   import { formatIdr, formatNumberDots, getTodayDateStr } from "$lib/formatters.js";
   import { t } from "$lib/i18n/index.svelte.js";
   import type {
+    Account,
     Income,
     Expense,
     AccountCategory,
@@ -31,11 +32,12 @@
     onCreateExpense = () => {},
     onUpdateExpense = () => {},
     onCreateAccount = () => {},
+    onUpdateAccount = () => {},
   }: {
     open: boolean;
     entryType: "income" | "expense" | "account";
     lastUsedRate?: number;
-    editingItem?: Income | Expense | null;
+    editingItem?: Income | Expense | Account | null;
     onCreateIncome: (data: {
       bitsM: number;
       rate?: number | null;
@@ -69,6 +71,10 @@
       }
     ) => void;
     onCreateAccount: (data: { name: string; notes?: string; category?: AccountCategory }) => void;
+    onUpdateAccount?: (
+      id: RecordIdLike,
+      data: { name: string; notes?: string; category: AccountCategory }
+    ) => void;
   } = $props();
 
   // Income form state
@@ -187,6 +193,11 @@
             quickExpenseAmountStr = formatNumberDots(quickExpenseAmount);
             quickExpenseDate = itemAny.date;
             quickExpenseNotes = itemAny.notes || "";
+          } else if ("name" in itemAny) {
+            // Account item
+            newAccountName = itemAny.name || "";
+            newAccountNotes = itemAny.notes || "";
+            newAccountCategory = (itemAny.category as AccountCategory) || "active";
           }
         }
       } else {
@@ -260,14 +271,23 @@
   }
 
   function submitAccount() {
-    onCreateAccount({
-      name: newAccountName,
-      notes: newAccountNotes,
-      category: newAccountCategory,
-    });
-    newAccountName = "";
-    newAccountNotes = "";
-    newAccountCategory = "active";
+    if (!newAccountName.trim()) return;
+    if (editingItem && "name" in editingItem) {
+      onUpdateAccount?.(editingItem.id, {
+        name: newAccountName.trim(),
+        notes: newAccountNotes.trim(),
+        category: newAccountCategory,
+      });
+    } else {
+      onCreateAccount({
+        name: newAccountName.trim(),
+        notes: newAccountNotes.trim(),
+        category: newAccountCategory,
+      });
+      newAccountName = "";
+      newAccountNotes = "";
+      newAccountCategory = "active";
+    }
   }
 </script>
 
@@ -280,7 +300,7 @@
         {:else if entryType === "expense"}
           {editingItem ? t('dialog.editExpense') : t('dialog.logExpense')}
         {:else}
-          {t('dialog.addAccount')}
+          {editingItem ? t('dialog.editAccount') : t('dialog.addAccount')}
         {/if}
       </Dialog.Title>
       <Dialog.Description class="text-xs text-muted-foreground">
@@ -289,7 +309,7 @@
         {:else if entryType === "expense"}
           {editingItem ? t('dialog.editExpenseDesc') : t('dialog.logExpenseDesc')}
         {:else}
-          {t('dialog.addAccountDesc')}
+          {editingItem ? t('dialog.editAccountDesc') : t('dialog.addAccountDesc')}
         {/if}
       </Dialog.Description>
     </Dialog.Header>
@@ -428,7 +448,11 @@
       <Dialog.Footer class="gap-2 sm:gap-0">
         <Button variant="outline" onclick={() => (open = false)}>{t('common.cancel')}</Button>
         <Button onclick={submitAccount} class="gap-1.5 cursor-pointer">
-          <Plus class="w-4 h-4" /> {t('dialog.saveAccount')}
+          {#if editingItem}
+            <Pencil class="w-4 h-4" /> {t('dialog.updateAccount')}
+          {:else}
+            <Plus class="w-4 h-4" /> {t('dialog.saveAccount')}
+          {/if}
         </Button>
       </Dialog.Footer>
     {/if}

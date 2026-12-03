@@ -37,6 +37,7 @@
   import AccountOperations from "$lib/components/dashboard/AccountOperations.svelte";
   import AddEntryDialog from "$lib/components/dashboard/AddEntryDialog.svelte";
   import ConfirmDialog from "$lib/components/dashboard/ConfirmDialog.svelte";
+  import BackupDialog from "$lib/components/dashboard/BackupDialog.svelte";
   import {
     type PeriodMode,
     type DateFilterRange,
@@ -93,8 +94,10 @@
 
   // Modal Dialog states
   let addEntryDialogOpen = $state(false);
+  let backupDialogOpen = $state(false);
   let dialogEntryType = $state<"income" | "expense" | "account">("income");
-  let editingItem = $state<Income | Expense | null>(null);
+  let editingItem = $state<Income | Expense | Account | null>(null);
+  let jsonFileInput = $state<HTMLInputElement | null>(null);
 
   // Excel Export State & Handler
   let exporting = $state(false);
@@ -558,10 +561,191 @@
         category: data.category || "active",
       });
       addEntryDialogOpen = false;
+      editingItem = null;
       await loadData();
     } catch (err) {
       showAlert(t("alert.createAccountError"), String(err));
     }
+  }
+
+  function handleEditAccount(acc: Account) {
+    editingItem = acc;
+    dialogEntryType = "account";
+    addEntryDialogOpen = true;
+  }
+
+  async function handleUpdateAccount(
+    id: RecordIdLike,
+    data: { name: string; notes?: string; category: AccountCategory },
+  ) {
+    if (!data.name) return;
+    try {
+      await api.updateAccount({
+        id,
+        name: data.name,
+        notes: data.notes || null,
+        category: data.category,
+      });
+      addEntryDialogOpen = false;
+      editingItem = null;
+      await loadData();
+    } catch (err) {
+      showAlert(t("alert.updateAccountError"), String(err));
+    }
+  }
+
+  async function handleExportJson() {
+    try {
+      const backup = await api.exportBackupJson();
+      const jsonStr = JSON.stringify(backup, null, 2);
+      const blob = new Blob([jsonStr], { type: "application/json" });
+      const defaultFileName = `super-farm-backup-${getTodayDateStr()}.json`;
+      let savedFileName: string | null = null;
+
+      if ("showSaveFilePicker" in window) {
+        try {
+          const handle = await (window as any).showSaveFilePicker({
+            suggestedName: defaultFileName,
+            types: [
+              {
+                description: "JSON Backup (*.json)",
+                accept: { "application/json": [".json"] },
+              },
+            ],
+          });
+          const writable = await handle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          savedFileName = handle.name || defaultFileName;
+        } catch (err: any) {
+          if (err?.name === "AbortError") {
+            return;
+          }
+          console.warn("showSaveFilePicker failed; falling back to direct download:", err);
+        }
+      }
+
+      if (!savedFileName) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = defaultFileName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        savedFileName = defaultFileName;
+      }
+
+      showAlert(
+        t("backup.exportCompleteTitle"),
+        t("backup.exportCompleteDesc", { fileName: savedFileName }),
+      );
+    } catch (err) {
+      showAlert(t("backup.exportFailedTitle"), String(err));
+    }
+  }
+
+  async function processImportJsonFile(file: File) {
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      if (!parsed || typeof parsed !== "object" || !Array.isArray(parsed.accounts)) {
+        throw new Error("Invalid JSON backup structure");
+      }
+      requestConfirm({
+        title: t("backup.importConfirmTitle"),
+        description: t("backup.importConfirmDesc", {
+          fileName: file.name,
+          accounts: parsed.accounts?.length ?? 0,
+          income: parsed.income?.length ?? 0,
+          expenses: parsed.expenses?.length ?? 0,
+        }),
+        confirmText: t("backup.importConfirmBtn"),
+        confirmVariant: "default",
+        onConfirm: async () => {
+          try {
+            const res = await api.importBackupJson(parsed);
+            await loadData();
+            showAlert(
+              t("backup.importCompleteTitle"),
+              t("backup.importCompleteDesc", {
+                accounts: res.accounts,
+                income: res.income,
+                expenses: res.expenses,
+                backupFolder: res.backup_folder,
+              }),
+            );
+          } catch (err) {
+            showAlert(t("backup.importFailedTitle"), String(err));
+          }
+        },
+      });
+    } catch (err) {
+      showAlert(t("backup.importFailedTitle"), String(err));
+    }
+  }
+
+  async function handleImportJsonTrigger() {
+    if ("showOpenFilePicker" in window) {
+      try {
+        const [handle] = await (window as any).showOpenFilePicker({
+          multiple: false,
+          types: [
+            {
+              description: "JSON Backup (*.json)",
+              accept: { "application/json": [".json"] },
+            },
+          ],
+        });
+        if (handle) {
+          const file = await handle.getFile();
+          await processImportJsonFile(file);
+        }
+        return;
+      } catch (err: any) {
+        if (err?.name === "AbortError") {
+          return;
+        }
+        console.warn("showOpenFilePicker failed; falling back to file input:", err);
+      }
+    }
+
+    if (jsonFileInput) {
+      jsonFileInput.value = "";
+      jsonFileInput.click();
+    }
+  }
+
+  async function handleImportJsonFile(e: Event) {
+    const input = e.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+    await processImportJsonFile(file);
+  }
+
+  function handleRepairDatabase() {
+    requestConfirm({
+      title: t("backup.repairConfirmTitle"),
+      description: t("backup.repairConfirmDesc"),
+      confirmText: t("backup.repairConfirmBtn"),
+      confirmVariant: "destructive",
+      onConfirm: async () => {
+        try {
+          const res = await api.repairCorruptedAccounts();
+          await loadData();
+          showAlert(
+            t("backup.repairCompleteTitle"),
+            t("backup.repairCompleteDesc", {
+              backupFolder: res.backup_folder,
+              accounts: res.restored_accounts,
+            }),
+          );
+        } catch (err) {
+          showAlert(t("backup.repairFailedTitle"), String(err));
+        }
+      },
+    });
   }
 
   async function handleUpdateAccountCategory(
@@ -742,6 +926,7 @@
     {loading}
     bind:selectedGame
     onRefresh={loadData}
+    onOpenBackup={() => (backupDialogOpen = true)}
     onSelectComingSoon={(game) => {
       showAlert(
         t("topbar.comingSoonTitle"),
@@ -764,14 +949,26 @@
         class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-sm text-destructive"
       >
         <span>{t("toolbar.failedLoad", { error: loadError })}</span>
-        <Button
-          size="sm"
-          variant="outline"
-          class="h-8 text-xs cursor-pointer self-start sm:self-auto"
-          onclick={loadData}
-        >
-          {t("common.retry")}
-        </Button>
+        <div class="flex items-center gap-2 self-start sm:self-auto shrink-0">
+          {#if loadError.includes("Invalid revision") || loadError.includes("Versioned error")}
+            <Button
+              size="sm"
+              variant="destructive"
+              class="h-8 text-xs cursor-pointer"
+              onclick={handleRepairDatabase}
+            >
+              {t("backup.repairBtn")}
+            </Button>
+          {/if}
+          <Button
+            size="sm"
+            variant="outline"
+            class="h-8 text-xs cursor-pointer"
+            onclick={loadData}
+          >
+            {t("common.retry")}
+          </Button>
+        </div>
       </div>
     {/if}
 
@@ -920,6 +1117,7 @@
               subscriptions={subsList}
               now={nowTick}
               onManageAccount={(acc) => (managingAccount = acc)}
+              onEditAccount={handleEditAccount}
               onUpdateCategory={handleUpdateAccountCategory}
               onDeleteAccount={handleDeleteAccount}
             />
@@ -962,6 +1160,16 @@
     onCreateExpense={handleCreateExpense}
     onUpdateExpense={handleUpdateExpense}
     onCreateAccount={handleCreateAccount}
+    onUpdateAccount={handleUpdateAccount}
+  />
+
+  <!-- Hidden file input for JSON Backup Restore -->
+  <input
+    bind:this={jsonFileInput}
+    type="file"
+    accept=".json,application/json"
+    class="hidden"
+    onchange={handleImportJsonFile}
   />
 
   <!-- 4. ACCOUNT OPERATIONS & BUFF MODAL DIALOG -->
@@ -983,7 +1191,14 @@
     />
   {/if}
 
-  <!-- 5. CONFIRMATION & ALERT MODAL DIALOG -->
+  <!-- 5. BACKUP & RESTORE JSON MODAL DIALOG -->
+  <BackupDialog
+    bind:open={backupDialogOpen}
+    onExportJson={handleExportJson}
+    onImportJson={handleImportJsonTrigger}
+  />
+
+  <!-- 6. CONFIRMATION & ALERT MODAL DIALOG -->
   <ConfirmDialog
     bind:open={confirmDialog.open}
     title={confirmDialog.title}

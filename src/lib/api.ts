@@ -11,8 +11,12 @@ import type {
   Subscription,
   BitFarmSummary,
   RecordIdLike,
+  UpdateAccountInput,
   UpdateIncomeInput,
   UpdateExpenseInput,
+  DatabaseBackup,
+  ImportBackupResult,
+  RepairDatabaseResult,
 } from "./types.js";
 import { toIdString, toRecordKey } from "./formatters.js";
 
@@ -27,6 +31,8 @@ export const api = {
     notes?: string | null;
     category?: AccountCategory;
   }): Promise<Account> => invoke("create_account", { input }),
+  updateAccount: (input: UpdateAccountInput): Promise<Account> =>
+    invoke("update_account", { input: { ...input, id: toIdString(input.id) } }),
   updateAccountCategory: (
     id: RecordIdLike,
     category: AccountCategory,
@@ -116,4 +122,11 @@ export const api = {
     }),
   deleteSubscription: (id: RecordIdLike): Promise<boolean> =>
     invoke("delete_subscription", { id: toIdString(id) }),
+
+  // Database Recovery & JSON Backup
+  repairCorruptedAccounts: (): Promise<RepairDatabaseResult> =>
+    invoke("repair_corrupted_accounts"),
+  exportBackupJson: (): Promise<DatabaseBackup> => invoke("export_backup_json"),
+  importBackupJson: (backup: DatabaseBackup): Promise<ImportBackupResult> =>
+    invoke("import_backup_json", { backup }),
 };

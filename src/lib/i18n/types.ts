@@ -28,6 +28,8 @@ export interface Translations {
   'topbar.languageTooltip': string;
   'topbar.refreshTooltip': string;
   'topbar.scaleTooltip': string;
+  'topbar.backupBtn': string;
+  'topbar.backupTooltip': string;
   'topbar.comingSoonBadge': string;
   'topbar.comingSoonTitle': string;
   'topbar.comingSoonDesc': string;
@@ -91,6 +93,7 @@ export interface Translations {
   'accounts.storageMule': string;
   'accounts.subRenews': string;
   'accounts.manageTooltip': string;
+  'accounts.editTooltip': string;
   'accounts.deleteTooltip': string;
   'accounts.footerSummary': string;
   'accounts.footerSync': string;
@@ -144,11 +147,13 @@ export interface Translations {
   'dialog.logExpense': string;
   'dialog.editExpense': string;
   'dialog.addAccount': string;
+  'dialog.editAccount': string;
   'dialog.logIncomeDesc': string;
   'dialog.editIncomeDesc': string;
   'dialog.logExpenseDesc': string;
   'dialog.editExpenseDesc': string;
   'dialog.addAccountDesc': string;
+  'dialog.editAccountDesc': string;
   'dialog.bitsMillions': string;
   'dialog.ratePerMillion': string;
   'dialog.ratePlaceholder': string;
@@ -172,6 +177,7 @@ export interface Translations {
   'dialog.accountNotes': string;
   'dialog.accountNotesPlaceholder': string;
   'dialog.saveAccount': string;
+  'dialog.updateAccount': string;
 
   // Account Operations Dialog
   'operations.title': string;
@@ -264,6 +270,7 @@ export interface Translations {
   'alert.updateExpenseError': string;
   'alert.deleteExpenseError': string;
   'alert.createAccountError': string;
+  'alert.updateAccountError': string;
   'alert.updateCategoryError': string;
   'alert.deleteAccountError': string;
   'alert.createBuffError': string;
@@ -271,6 +278,30 @@ export interface Translations {
   'alert.deleteBuffError': string;
   'alert.createSubError': string;
   'alert.deleteSubError': string;
+  'backup.dialogTitle': string;
+  'backup.dialogDesc': string;
+  'backup.exportTitle': string;
+  'backup.exportDesc': string;
+  'backup.exportBtn': string;
+  'backup.importTitle': string;
+  'backup.importDesc': string;
+  'backup.importBtn': string;
+  'backup.exportCompleteTitle': string;
+  'backup.exportCompleteDesc': string;
+  'backup.exportFailedTitle': string;
+  'backup.importConfirmTitle': string;
+  'backup.importConfirmDesc': string;
+  'backup.importConfirmBtn': string;
+  'backup.importCompleteTitle': string;
+  'backup.importCompleteDesc': string;
+  'backup.importFailedTitle': string;
+  'backup.repairBtn': string;
+  'backup.repairConfirmTitle': string;
+  'backup.repairConfirmDesc': string;
+  'backup.repairConfirmBtn': string;
+  'backup.repairCompleteTitle': string;
+  'backup.repairCompleteDesc': string;
+  'backup.repairFailedTitle': string;
 }
 
 export type TranslationKey = keyof Translations;

@@ -7,7 +7,9 @@ use crate::models::{Account, Settings};
 
 pub type AppDb = Surreal<Db>;
 
-fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
+pub struct AppDataDir(pub PathBuf);
+
+pub fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(dst)?;
     for entry in std::fs::read_dir(src)? {
         let entry = entry?;
@@ -19,6 +21,20 @@ fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
         }
     }
     Ok(())
+}
+
+/// Creates a timestamped backup copy of `superfarmledger_surreal.db` inside `app_data_dir`.
+pub fn backup_db_dir(app_data_dir: &Path) -> Result<String, String> {
+    let db_path = app_data_dir.join("superfarmledger_surreal.db");
+    if !db_path.exists() {
+        return Err("Database directory does not exist".to_string());
+    }
+    let timestamp = chrono::Local::now().format("%Y%m%d_%H%M%S").to_string();
+    let backup_name = format!("superfarmledger_surreal.db.bak-{}", timestamp);
+    let backup_path = app_data_dir.join(&backup_name);
+    copy_dir_all(&db_path, &backup_path)
+        .map_err(|e| format!("Failed to create database backup: {}", e))?;
+    Ok(backup_name)
 }
 
 pub async fn init_db(app_data_dir: PathBuf) -> Result<AppDb, String> {
@@ -66,7 +82,7 @@ pub async fn init_db(app_data_dir: PathBuf) -> Result<AppDb, String> {
     Ok(db)
 }
 
-async fn init_schema(db: &AppDb) -> Result<(), Box<surrealdb::Error>> {
+pub async fn init_schema(db: &AppDb) -> Result<(), Box<surrealdb::Error>> {
     // One-time migration: the old duration column is not part of the buff schema.
     db.query("REMOVE FIELD IF EXISTS duration_minutes ON TABLE buff;")
         .await?;
@@ -126,41 +142,53 @@ async fn init_schema(db: &AppDb) -> Result<(), Box<surrealdb::Error>> {
 
     db.query(schema_query).await?;
 
-    // Migrate legacy accounts that predate the category field.
-    db.query("UPDATE account SET category = 'active' WHERE category IS NONE OR category = NULL;")
-        .await?;
+    // Migrate legacy accounts only if any actually lack a category, avoiding unnecessary writes on startup.
+    if let Ok(mut resp) = db
+        .query("SELECT id FROM account WHERE category IS NONE OR category = NULL LIMIT 1;")
+        .await
+    {
+        let missing: Vec<serde_json::Value> = resp.take(0).unwrap_or_default();
+        if !missing.is_empty() {
+            let _ = db
+                .query("UPDATE account SET category = 'active' WHERE category IS NONE OR category = NULL;")
+                .await;
+        }
+    }
 
     Ok(())
 }
 
-async fn seed_default_data(db: &AppDb) -> Result<(), Box<surrealdb::Error>> {
+pub async fn seed_default_data(db: &AppDb) -> Result<(), Box<surrealdb::Error>> {
     // Seed default settings if empty.
-    let settings: Vec<Settings> = db.select("settings").await?;
-    if settings.is_empty() {
-        let _: Option<Settings> = db
-            .create("settings")
-            .content(serde_json::json!({
-                "farm_name": "Digimon Super Rumble Bit Farm",
-                "last_used_rate": 15000.0,
-            }))
-            .await?;
+    if let Ok(settings) = db.select::<Vec<Settings>>("settings").await {
+        if settings.is_empty() {
+            let _: Option<Settings> = db
+                .create("settings")
+                .content(serde_json::json!({
+                    "farm_name": "Digimon Super Rumble Bit Farm",
+                    "last_used_rate": 15000.0,
+                }))
+                .await?;
+        }
     }
 
     // Seed a default account if the ledger is empty.
-    let accounts: Vec<Account> = db.select("account").await?;
-    if accounts.is_empty() {
-        let now = chrono::Utc::now().to_rfc3339();
-        let _: Option<Account> = db
-            .create("account")
-            .content(serde_json::json!({
-                "name": "Bot-01 (Main)",
-                "notes": "Primary bit farmer",
-                "category": "active",
-                "active": true,
-                "created_at": now,
-                "updated_at": now,
-            }))
-            .await?;
+    // Note: if `select("account")` fails due to storage corruption, let the UI open and surface the recovery banner.
+    if let Ok(accounts) = db.select::<Vec<Account>>("account").await {
+        if accounts.is_empty() {
+            let now = chrono::Utc::now().to_rfc3339();
+            let _: Option<Account> = db
+                .create("account")
+                .content(serde_json::json!({
+                    "name": "Bot-01 (Main)",
+                    "notes": "Primary bit farmer",
+                    "category": "active",
+                    "active": true,
+                    "created_at": now,
+                    "updated_at": now,
+                }))
+                .await?;
+        }
     }
 
     Ok(())

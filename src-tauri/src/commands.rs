@@ -1,11 +1,13 @@
 use chrono::{DateTime, Local, NaiveDate, Utc};
 use tauri::State;
 
-use crate::db::AppDb;
+use crate::db::{AppDataDir, AppDb, backup_db_dir, init_schema, seed_default_data};
 use crate::models::{
-    Account, BitFarmSummary, Buff, CreateAccountInput, CreateBuffInput, CreateExpenseInput,
-    CreateIncomeInput, CreateSubscriptionInput, Expense, Income, Settings, Subscription,
-    UpdateAccountCategoryInput, UpdateBuffInput, UpdateExpenseInput, UpdateIncomeInput,
+    Account, BackupAccount, BackupBuff, BackupExpense, BackupIncome, BackupSubscription,
+    BitFarmSummary, Buff, CreateAccountInput, CreateBuffInput, CreateExpenseInput,
+    CreateIncomeInput, CreateSubscriptionInput, DatabaseBackup, Expense, ImportBackupResult,
+    Income, RepairDatabaseResult, Settings, Subscription, UpdateAccountCategoryInput,
+    UpdateAccountInput, UpdateBuffInput, UpdateExpenseInput, UpdateIncomeInput,
 };
 
 // ----------------- HELPERS -----------------
@@ -229,6 +231,43 @@ pub async fn create_account(
         .map_err(|e| format!("Failed to create account: {}", e))?;
 
     created.ok_or_else(|| "Failed to retrieve created account".to_string())
+}
+
+#[tauri::command]
+pub async fn update_account(
+    db: State<'_, AppDb>,
+    input: UpdateAccountInput,
+) -> Result<Account, String> {
+    let key = extract_key(&input.id, "account");
+    validate_non_empty(&key, "account id")?;
+    validate_non_empty(&input.name, "name")?;
+    validate_category(&input.category)?;
+
+    let now = Utc::now().to_rfc3339();
+    let trimmed_notes = input
+        .notes
+        .map(|n| n.trim().to_string())
+        .filter(|n| !n.is_empty());
+
+    let query = "UPDATE type::thing('account', $id) MERGE {
+        name: $name,
+        notes: $notes,
+        category: $category,
+        updated_at: $updated_at
+    } RETURN AFTER";
+
+    let mut response = db
+        .query(query)
+        .bind(("id", key))
+        .bind(("name", input.name.trim().to_string()))
+        .bind(("notes", trimmed_notes))
+        .bind(("category", input.category))
+        .bind(("updated_at", now))
+        .await
+        .map_err(|e| format!("Failed to update account: {}", e))?;
+
+    let updated: Option<Account> = response.take(0).map_err(|e| e.to_string())?;
+    updated.ok_or_else(|| "Failed to retrieve updated account".to_string())
 }
 
 #[tauri::command]
@@ -701,4 +740,380 @@ pub async fn delete_subscription(db: State<'_, AppDb>, id: String) -> Result<boo
         .map_err(|e| format!("Failed to delete subscription: {}", e))?;
 
     Ok(true)
+}
+
+// ----------------- DATABASE RECOVERY & JSON BACKUP -----------------
+
+fn record_id_key(rid: &Option<surrealdb::RecordId>) -> String {
+    match rid {
+        Some(r) => r.key().to_string(),
+        None => String::new(),
+    }
+}
+
+#[tauri::command]
+pub async fn repair_corrupted_accounts(
+    db: State<'_, AppDb>,
+    app_data_dir: State<'_, AppDataDir>,
+) -> Result<RepairDatabaseResult, String> {
+    let backup_folder = backup_db_dir(&app_data_dir.0)?;
+
+    // Collect referenced account keys from buffs & subscriptions before resetting the corrupted account table.
+    let buffs: Vec<Buff> = db.select("buff").await.unwrap_or_default();
+    let subs: Vec<Subscription> = db.select("subscription").await.unwrap_or_default();
+
+    let mut referenced_keys: Vec<String> = Vec::new();
+    for b in buffs {
+        let k = clean_key(&b.account_id, "account");
+        if !k.is_empty() && !referenced_keys.contains(&k) {
+            referenced_keys.push(k);
+        }
+    }
+    for s in subs {
+        let k = clean_key(&s.account_id, "account");
+        if !k.is_empty() && !referenced_keys.contains(&k) {
+            referenced_keys.push(k);
+        }
+    }
+
+    // Drop the corrupted account table and its index, then re-initialize schema cleanly.
+    db.query("REMOVE TABLE IF EXISTS account;")
+        .await
+        .map_err(|e| format!("Failed to reset corrupted account table: {}", e))?;
+
+    init_schema(&db)
+        .await
+        .map_err(|e| format!("Failed to re-initialize schema: {}", e))?;
+
+    let mut restored_accounts = 0usize;
+    let now = Utc::now().to_rfc3339();
+    for (idx, key) in referenced_keys.into_iter().enumerate() {
+        let mut content = serde_json::Map::new();
+        content.insert(
+            "name".into(),
+            serde_json::json!(format!("Recovered Bot-{:02}", idx + 1)),
+        );
+        content.insert(
+            "notes".into(),
+            serde_json::json!("Auto-recovered after storage repair"),
+        );
+        content.insert("category".into(), serde_json::json!("active"));
+        content.insert("active".into(), serde_json::json!(idx == 0));
+        content.insert("created_at".into(), serde_json::json!(now.clone()));
+        content.insert("updated_at".into(), serde_json::json!(now.clone()));
+
+        let res = db
+            .query("CREATE type::thing('account', $id) CONTENT $content")
+            .bind(("id", key))
+            .bind(("content", serde_json::Value::Object(content)))
+            .await;
+        if res.is_ok() {
+            restored_accounts += 1;
+        }
+    }
+
+    if restored_accounts == 0 {
+        seed_default_data(&db)
+            .await
+            .map_err(|e| format!("Failed to seed default account: {}", e))?;
+        restored_accounts = 1;
+    }
+
+    Ok(RepairDatabaseResult {
+        backup_folder,
+        restored_accounts,
+    })
+}
+
+#[tauri::command]
+pub async fn export_backup_json(db: State<'_, AppDb>) -> Result<DatabaseBackup, String> {
+    let settings: Vec<Settings> = db.select("settings").await.unwrap_or_default();
+    let accounts: Vec<Account> = db
+        .select("account")
+        .await
+        .map_err(|e| format!("Failed to export accounts: {}", e))?;
+    let income: Vec<Income> = db
+        .select("income")
+        .await
+        .map_err(|e| format!("Failed to export income: {}", e))?;
+    let expenses: Vec<Expense> = db
+        .select("expense")
+        .await
+        .map_err(|e| format!("Failed to export expenses: {}", e))?;
+    let buffs: Vec<Buff> = db
+        .select("buff")
+        .await
+        .map_err(|e| format!("Failed to export buffs: {}", e))?;
+    let subscriptions: Vec<Subscription> = db
+        .select("subscription")
+        .await
+        .map_err(|e| format!("Failed to export subscriptions: {}", e))?;
+
+    Ok(DatabaseBackup {
+        version: 1,
+        app_version: env!("CARGO_PKG_VERSION").to_string(),
+        exported_at: Utc::now().to_rfc3339(),
+        settings,
+        accounts: accounts
+            .into_iter()
+            .map(|a| BackupAccount {
+                id: record_id_key(&a.id),
+                name: a.name,
+                notes: a.notes,
+                category: a.category,
+                active: a.active,
+                created_at: a.created_at,
+                updated_at: a.updated_at,
+            })
+            .collect(),
+        income: income
+            .into_iter()
+            .map(|i| BackupIncome {
+                id: record_id_key(&i.id),
+                date: i.date,
+                session_label: i.session_label,
+                bits: i.bits,
+                rate_per_million: i.rate_per_million,
+                notes: i.notes,
+                created_at: i.created_at,
+            })
+            .collect(),
+        expenses: expenses
+            .into_iter()
+            .map(|e| BackupExpense {
+                id: record_id_key(&e.id),
+                date: e.date,
+                label: e.label,
+                amount_idr: e.amount_idr,
+                notes: e.notes,
+                created_at: e.created_at,
+            })
+            .collect(),
+        buffs: buffs
+            .into_iter()
+            .map(|b| BackupBuff {
+                id: record_id_key(&b.id),
+                account_id: b.account_id,
+                name: b.name,
+                period: b.period,
+                started_at: b.started_at,
+                expires_at: b.expires_at,
+                cost_idr: b.cost_idr,
+                notes: b.notes,
+            })
+            .collect(),
+        subscriptions: subscriptions
+            .into_iter()
+            .map(|s| BackupSubscription {
+                id: record_id_key(&s.id),
+                account_id: s.account_id,
+                name: s.name,
+                start_date: s.start_date,
+                end_date: s.end_date,
+                cost_idr: s.cost_idr,
+                notes: s.notes,
+            })
+            .collect(),
+    })
+}
+
+#[tauri::command]
+pub async fn import_backup_json(
+    db: State<'_, AppDb>,
+    app_data_dir: State<'_, AppDataDir>,
+    backup: DatabaseBackup,
+) -> Result<ImportBackupResult, String> {
+    if backup.version == 0 {
+        return Err("Invalid backup file format (version must be >= 1)".to_string());
+    }
+
+    // Always create a safety backup of the current DB before replacing data.
+    let backup_folder = backup_db_dir(&app_data_dir.0)?;
+
+    db.query("DELETE settings; DELETE account; DELETE income; DELETE expense; DELETE buff; DELETE subscription;")
+        .await
+        .map_err(|e| format!("Failed to clear existing tables: {}", e))?;
+
+    for s in backup.settings {
+        let mut content = serde_json::Map::new();
+        content.insert("farm_name".into(), serde_json::json!(s.farm_name));
+        if let Some(rate) = s.last_used_rate {
+            content.insert("last_used_rate".into(), serde_json::json!(rate));
+        }
+        let _: Option<Settings> = db
+            .create("settings")
+            .content(serde_json::Value::Object(content))
+            .await
+            .map_err(|e| format!("Failed to restore settings: {}", e))?;
+    }
+
+    let mut accounts_count = 0usize;
+    for a in backup.accounts {
+        let mut content = serde_json::Map::new();
+        content.insert("name".into(), serde_json::json!(a.name));
+        if let Some(notes) = a.notes {
+            content.insert("notes".into(), serde_json::json!(notes));
+        }
+        if let Some(category) = a.category {
+            content.insert("category".into(), serde_json::json!(category));
+        }
+        content.insert("active".into(), serde_json::json!(a.active));
+        content.insert("created_at".into(), serde_json::json!(a.created_at));
+        content.insert("updated_at".into(), serde_json::json!(a.updated_at));
+
+        let key = clean_key(&a.id, "account");
+        if !key.is_empty() {
+            db.query("CREATE type::thing('account', $id) CONTENT $content")
+                .bind(("id", key))
+                .bind(("content", serde_json::Value::Object(content)))
+                .await
+                .map_err(|e| format!("Failed to restore account: {}", e))?;
+        } else {
+            let _: Option<Account> = db
+                .create("account")
+                .content(serde_json::Value::Object(content))
+                .await
+                .map_err(|e| format!("Failed to restore account: {}", e))?;
+        }
+        accounts_count += 1;
+    }
+
+    let mut income_count = 0usize;
+    for i in backup.income {
+        let mut content = serde_json::Map::new();
+        content.insert("date".into(), serde_json::json!(i.date));
+        if let Some(session) = i.session_label {
+            content.insert("session_label".into(), serde_json::json!(session));
+        }
+        content.insert("bits".into(), serde_json::json!(i.bits));
+        if let Some(rate) = i.rate_per_million {
+            content.insert("rate_per_million".into(), serde_json::json!(rate));
+        }
+        if let Some(notes) = i.notes {
+            content.insert("notes".into(), serde_json::json!(notes));
+        }
+        content.insert("created_at".into(), serde_json::json!(i.created_at));
+
+        let key = clean_key(&i.id, "income");
+        if !key.is_empty() {
+            db.query("CREATE type::thing('income', $id) CONTENT $content")
+                .bind(("id", key))
+                .bind(("content", serde_json::Value::Object(content)))
+                .await
+                .map_err(|e| format!("Failed to restore income: {}", e))?;
+        } else {
+            let _: Option<Income> = db
+                .create("income")
+                .content(serde_json::Value::Object(content))
+                .await
+                .map_err(|e| format!("Failed to restore income: {}", e))?;
+        }
+        income_count += 1;
+    }
+
+    let mut expenses_count = 0usize;
+    for e in backup.expenses {
+        let mut content = serde_json::Map::new();
+        content.insert("date".into(), serde_json::json!(e.date));
+        content.insert("label".into(), serde_json::json!(e.label));
+        content.insert("amount_idr".into(), serde_json::json!(e.amount_idr));
+        if let Some(notes) = e.notes {
+            content.insert("notes".into(), serde_json::json!(notes));
+        }
+        content.insert("created_at".into(), serde_json::json!(e.created_at));
+
+        let key = clean_key(&e.id, "expense");
+        if !key.is_empty() {
+            db.query("CREATE type::thing('expense', $id) CONTENT $content")
+                .bind(("id", key))
+                .bind(("content", serde_json::Value::Object(content)))
+                .await
+                .map_err(|err| format!("Failed to restore expense: {}", err))?;
+        } else {
+            let _: Option<Expense> = db
+                .create("expense")
+                .content(serde_json::Value::Object(content))
+                .await
+                .map_err(|err| format!("Failed to restore expense: {}", err))?;
+        }
+        expenses_count += 1;
+    }
+
+    let mut buffs_count = 0usize;
+    for b in backup.buffs {
+        let mut content = serde_json::Map::new();
+        content.insert(
+            "account_id".into(),
+            serde_json::json!(clean_key(&b.account_id, "account")),
+        );
+        content.insert("name".into(), serde_json::json!(b.name));
+        content.insert("period".into(), serde_json::json!(b.period));
+        content.insert("started_at".into(), serde_json::json!(b.started_at));
+        content.insert("expires_at".into(), serde_json::json!(b.expires_at));
+        if let Some(cost) = b.cost_idr {
+            content.insert("cost_idr".into(), serde_json::json!(cost));
+        }
+        if let Some(notes) = b.notes {
+            content.insert("notes".into(), serde_json::json!(notes));
+        }
+
+        let key = clean_key(&b.id, "buff");
+        if !key.is_empty() {
+            db.query("CREATE type::thing('buff', $id) CONTENT $content")
+                .bind(("id", key))
+                .bind(("content", serde_json::Value::Object(content)))
+                .await
+                .map_err(|e| format!("Failed to restore buff: {}", e))?;
+        } else {
+            let _: Option<Buff> = db
+                .create("buff")
+                .content(serde_json::Value::Object(content))
+                .await
+                .map_err(|e| format!("Failed to restore buff: {}", e))?;
+        }
+        buffs_count += 1;
+    }
+
+    let mut subscriptions_count = 0usize;
+    for s in backup.subscriptions {
+        let mut content = serde_json::Map::new();
+        content.insert(
+            "account_id".into(),
+            serde_json::json!(clean_key(&s.account_id, "account")),
+        );
+        content.insert("name".into(), serde_json::json!(s.name));
+        content.insert("start_date".into(), serde_json::json!(s.start_date));
+        content.insert("end_date".into(), serde_json::json!(s.end_date));
+        if let Some(cost) = s.cost_idr {
+            content.insert("cost_idr".into(), serde_json::json!(cost));
+        }
+        if let Some(notes) = s.notes {
+            content.insert("notes".into(), serde_json::json!(notes));
+        }
+
+        let key = clean_key(&s.id, "subscription");
+        if !key.is_empty() {
+            db.query("CREATE type::thing('subscription', $id) CONTENT $content")
+                .bind(("id", key))
+                .bind(("content", serde_json::Value::Object(content)))
+                .await
+                .map_err(|e| format!("Failed to restore subscription: {}", e))?;
+        } else {
+            let _: Option<Subscription> = db
+                .create("subscription")
+                .content(serde_json::Value::Object(content))
+                .await
+                .map_err(|e| format!("Failed to restore subscription: {}", e))?;
+        }
+        subscriptions_count += 1;
+    }
+
+    Ok(ImportBackupResult {
+        backup_folder,
+        accounts: accounts_count,
+        income: income_count,
+        expenses: expenses_count,
+        buffs: buffs_count,
+        subscriptions: subscriptions_count,
+    })
 }
