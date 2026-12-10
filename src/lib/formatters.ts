@@ -19,13 +19,33 @@ export function formatIdr(amount?: number | null): string {
 }
 
 /**
+ * Formats a raw currency quantity divided by the game's unit divisor and suffixed with unit label.
+ * Example (Bits, 1M): 1248500000 -> "1.248,5 M" (id) or "1,248.5 M" (en)
+ * Example (Zeny/Disena, 1B): 5000000000 -> "5 B"
+ * Example (Tera, x1): 250 -> "250 T"
+ */
+export function formatCurrencyUnits(
+  rawAmount: number,
+  locale: string = "id",
+  unitDivisor: number = 1_000_000,
+  unitLabel: string = "M",
+): string {
+  const safeDivisor = unitDivisor > 0 ? unitDivisor : 1_000_000;
+  const scaled = rawAmount / safeDivisor;
+  const numLocale = locale === "id" ? "id-ID" : "en-US";
+  const formatted = scaled.toLocaleString(numLocale, {
+    maximumFractionDigits: safeDivisor >= 1_000_000_000 ? 2 : 1,
+  });
+  const suffix = unitLabel.trim();
+  return suffix ? `${formatted} ${suffix}` : formatted;
+}
+
+/**
  * Formats raw bit counts into Millions with one decimal place.
  * Example: 1248500000 -> "1.248,5 M" (id) or "1,248.5 M" (en)
  */
 export function formatBits(bits: number, locale: string = "id"): string {
-  const inMillions = bits / 1_000_000;
-  const numLocale = locale === "id" ? "id-ID" : "en-US";
-  return `${inMillions.toLocaleString(numLocale, { maximumFractionDigits: 1 })} M`;
+  return formatCurrencyUnits(bits, locale, 1_000_000, "M");
 }
 
 /**

@@ -25,25 +25,29 @@
 
   let {
     loading = false,
-    selectedGame = $bindable(),
+    games = [],
+    activeGameId = "dsr",
     profiles = [],
+    allProfiles = [],
     activeProfileId = "default",
+    onSwitchGame = () => {},
+    onOpenGames = () => {},
     onSwitchProfile = () => {},
     onOpenProfiles = () => {},
     onRefresh = () => {},
-    onAddGame = () => {},
-    onSelectComingSoon = () => {},
     onOpenBackup = () => {},
   }: {
     loading?: boolean;
-    selectedGame: GameOption;
+    games?: GameOption[];
+    activeGameId?: string;
     profiles?: ProfileEntry[];
+    allProfiles?: ProfileEntry[];
     activeProfileId?: string;
+    onSwitchGame?: (gameId: string) => void;
+    onOpenGames?: () => void;
     onSwitchProfile?: (profileId: string) => void;
     onOpenProfiles?: () => void;
     onRefresh?: () => void;
-    onAddGame?: () => void;
-    onSelectComingSoon?: (game: GameOption) => void;
     onOpenBackup?: () => void;
   } = $props();
 
@@ -51,43 +55,25 @@
     profiles.find((p) => p.id === activeProfileId) ?? profiles[0],
   );
 
-  const availableGames: GameOption[] = [
-    {
-      id: "dsr",
-      name: "Digimon Super Rumble",
-      sub: "DSR · 4 Bots · Bits Currency",
-      code: "DSR · Bits",
-      initial: "D",
-      active: true,
-    },
-    {
-      id: "dmo",
-      name: "Digimon Masters Online",
-      sub: "DMO · Tera & Mega Currency",
-      code: "DMO · Tera",
-      initial: "M",
-      active: false,
-    },
-    {
-      id: "msw",
-      name: "MapleStory Worlds",
-      sub: "MSW · Meso Currency",
-      code: "MSW · Meso",
-      initial: "W",
-      active: false,
-    },
-  ];
+  let selectedGame = $derived(
+    games.find((g) => g.id === activeGameId) ??
+      games[0] ?? {
+        id: "dsr",
+        name: "Digimon Super Rumble",
+        code: "DSR · Bits",
+        initial: "D",
+        currency_name: "Bits",
+      },
+  );
+
+  function profileCountForGame(gameId: string): number {
+    const count = allProfiles.filter((p) => (p.game_id || "dsr") === gameId).length;
+    return Math.max(count, 1);
+  }
 
   function handleSelectGame(val: string) {
-    if (val === selectedGame.id) return;
-    const found = availableGames.find((g) => g.id === val);
-    if (!found) return;
-
-    if (!found.active || found.id !== "dsr") {
-      onSelectComingSoon(found);
-      return;
-    }
-    selectedGame = found;
+    if (!val || val === activeGameId) return;
+    onSwitchGame(val);
   }
 </script>
 
@@ -193,7 +179,7 @@
   <div class="flex items-center gap-2.5 sm:gap-3">
     <!-- Game Selector Dropdown -->
     <Select.Root
-      value={selectedGame.id}
+      value={activeGameId}
       onValueChange={handleSelectGame}
     >
       <Select.Trigger
@@ -224,29 +210,32 @@
           {t('topbar.selectGame')}
         </div>
 
-        {#each availableGames as game}
+        {#each games as game (game.id)}
           <Select.Item
             value={game.id}
             label={game.name}
             class="p-2.5 rounded-lg text-xs cursor-pointer"
           >
             <div class="flex items-center justify-between w-full gap-2">
-              <div class="space-y-0.5">
-                <div class="font-semibold text-xs flex items-center gap-1.5 text-foreground">
+              <div class="space-y-0.5 min-w-0">
+                <div class="font-semibold text-xs flex items-center gap-1.5 text-foreground truncate">
                   {game.name}
                 </div>
-                <div class="text-[10.5px] text-muted-foreground">
-                  {game.sub}
+                <div class="text-[10.5px] text-muted-foreground truncate">
+                  {t('topbar.gameSubProfiles', {
+                    currency: game.available_currencies?.length
+                      ? game.available_currencies.join(', ')
+                      : game.currency_name || 'Bits',
+                    count: profileCountForGame(game.id),
+                  })}
                 </div>
               </div>
-              {#if !game.active}
-                <Badge
-                  variant="outline"
-                  class="h-4.5 px-1.5 text-[9px] font-semibold text-amber-600 dark:text-amber-400 border-amber-500/20 bg-amber-500/10 rounded shrink-0"
-                >
-                  {t('topbar.comingSoonBadge')}
-                </Badge>
-              {/if}
+              <Badge
+                variant="outline"
+                class="h-4.5 px-1.5 text-[9.5px] font-mono text-muted-foreground border-border bg-muted/50 rounded shrink-0"
+              >
+                /{game.rate_unit_label || "1M"}
+              </Badge>
             </div>
           </Select.Item>
         {/each}
@@ -256,7 +245,7 @@
         <button
           type="button"
           class="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
-          onclick={onAddGame}
+          onclick={onOpenGames}
         >
           {t('topbar.addGame')}
         </button>

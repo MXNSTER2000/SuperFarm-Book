@@ -27,12 +27,14 @@
     Buff,
     Subscription,
     RecordIdLike,
+    FactionCurrency,
   } from "$lib/types.js";
 
   let {
     accounts = [],
     buffs = [],
     subscriptions = [],
+    factions = [],
     now = new Date(),
     onManageAccount = () => {},
     onEditAccount = () => {},
@@ -42,6 +44,7 @@
     accounts: Account[];
     buffs: Buff[];
     subscriptions: Subscription[];
+    factions?: FactionCurrency[];
     now?: Date;
     onManageAccount: (acc: Account) => void;
     onEditAccount?: (acc: Account) => void;
@@ -49,8 +52,31 @@
     onDeleteAccount: (id: RecordIdLike) => void;
   } = $props();
 
-  // Category filter state
+  // Category & optional Race/Faction filter state
   let selectedCategoryFilter = $state<"all" | AccountCategory>("all");
+  let selectedFactionFilter = $state<string>("all");
+
+  $effect(() => {
+    // Reset faction filter whenever game switches to one without factions
+    if (factions.length === 0) {
+      selectedFactionFilter = "all";
+    }
+  });
+
+  function factionBadgeClass(faction?: string | null): string {
+    if (!faction) return "";
+    const lower = faction.toLowerCase();
+    if (lower.includes("bellato")) {
+      return "bg-sky-500/10 text-sky-600 dark:text-sky-400 border-sky-500/25";
+    }
+    if (lower.includes("cora")) {
+      return "bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/25";
+    }
+    if (lower.includes("accretia")) {
+      return "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/25";
+    }
+    return "bg-primary/10 text-primary border-primary/25";
+  }
 
   let activeCount = $derived(
     accounts.filter((a) => (a.category || "active") === "active").length,
@@ -63,11 +89,15 @@
   );
 
   let displayedAccounts = $derived(
-    selectedCategoryFilter === "all"
-      ? accounts
-      : accounts.filter(
-          (a) => (a.category || "active") === selectedCategoryFilter,
-        ),
+    accounts.filter((a) => {
+      const catMatch =
+        selectedCategoryFilter === "all" ||
+        (a.category || "active") === selectedCategoryFilter;
+      const factionMatch =
+        selectedFactionFilter === "all" ||
+        (a.faction || "") === selectedFactionFilter;
+      return catMatch && factionMatch;
+    }),
   );
 
   // Client-side pagination state & runes
@@ -154,6 +184,37 @@
           </Select.Item>
         </Select.Content>
       </Select.Root>
+
+      {#if factions.length > 0}
+        <Select.Root
+          value={selectedFactionFilter}
+          onValueChange={(val: string) => {
+            if (val) selectedFactionFilter = val;
+          }}
+        >
+          <Select.Trigger class="h-7.5 w-auto px-2.5 bg-background border-border text-xs rounded-lg">
+            <div class="flex items-center gap-1.5 truncate">
+              <span class="text-muted-foreground text-xs font-normal">{t('accounts.factionTag')}:</span>
+              <span class="font-semibold text-foreground text-xs">
+                {selectedFactionFilter === "all"
+                  ? t('accounts.filterAllFactions')
+                  : selectedFactionFilter}
+              </span>
+            </div>
+          </Select.Trigger>
+          <Select.Content class="w-44">
+            <Select.Item value="all" label={t('accounts.filterAllFactions')} class="text-xs">
+              {t('accounts.filterAllFactions')}
+            </Select.Item>
+            {#each factions as fac (fac.name)}
+              <Select.Item value={fac.name} label={fac.name} class="text-xs">
+                <span>{fac.name}</span>
+                <span class="ml-auto text-[10px] text-muted-foreground">({fac.currency})</span>
+              </Select.Item>
+            {/each}
+          </Select.Content>
+        </Select.Root>
+      {/if}
     </div>
 
     <div class="text-[11px] text-muted-foreground font-medium">
@@ -192,9 +253,17 @@
             <Table.Cell>
               <div class="space-y-0.5">
                 <div
-                  class="font-semibold text-sm text-foreground flex items-center gap-1.5"
+                  class="font-semibold text-sm text-foreground flex items-center gap-1.5 flex-wrap"
                 >
-                  {acc.name}
+                  <span>{acc.name}</span>
+                  {#if factions.length > 0 && acc.faction}
+                    <Badge
+                      variant="outline"
+                      class={`h-4.5 px-1.5 text-[10px] font-semibold ${factionBadgeClass(acc.faction)}`}
+                    >
+                      {acc.faction}
+                    </Badge>
+                  {/if}
                 </div>
                 <div class="text-xs text-muted-foreground">
                   {acc.notes || t('accounts.noNotes')}

@@ -29,6 +29,10 @@
     ProfileEntry,
     CreateProfileInput,
     UpdateProfileInput,
+    GamesState,
+    CreateGameInput,
+    UpdateGameInput,
+    CurrencySummaryItem,
   } from "$lib/types.js";
 
   // Section Components
@@ -43,6 +47,7 @@
   import ConfirmDialog from "$lib/components/dashboard/ConfirmDialog.svelte";
   import BackupDialog from "$lib/components/dashboard/BackupDialog.svelte";
   import ProfileDialog from "$lib/components/dashboard/ProfileDialog.svelte";
+  import GameDialog from "$lib/components/dashboard/GameDialog.svelte";
   import {
     type PeriodMode,
     type DateFilterRange,
@@ -87,26 +92,51 @@
   let customStartDate = $state<string>("");
   let customEndDate = $state<string>("");
 
-  // Game Selector active state
-  let selectedGame = $state<GameOption>({
-    id: "dsr",
-    name: "Digimon Super Rumble",
-    sub: "DSR · 4 Bots · Bits Currency",
-    code: "DSR · Bits",
-    initial: "D",
-    active: true,
+  // Games & Profiles active state
+  let gamesState = $state<GamesState>({
+    active_game_id: "dsr",
+    games: [
+      {
+        id: "dsr",
+        name: "Digimon Super Rumble",
+        code: "DSR · Bits",
+        initial: "D",
+        currency_name: "Bits",
+        available_currencies: ["Bits"],
+        factions: [],
+        unit_label: "M",
+        unit_divisor: 1_000_000,
+        rate_unit_label: "1M",
+        default_rate: 15_000,
+        is_builtin: true,
+      },
+    ],
   });
+  let selectedGame = $derived<GameOption>(
+    gamesState.games.find((g) => g.id === gamesState.active_game_id) ??
+      gamesState.games[0],
+  );
+  let activeUnitDivisor = $derived(
+    selectedGame.unit_divisor && selectedGame.unit_divisor > 0
+      ? selectedGame.unit_divisor
+      : 1_000_000,
+  );
+  let activeDefaultCurrency = $derived(selectedGame.currency_name || "Bits");
 
   // Modal Dialog states
   let addEntryDialogOpen = $state(false);
   let backupDialogOpen = $state(false);
   let profileDialogOpen = $state(false);
+  let gameDialogOpen = $state(false);
   let profileBusy = $state(false);
+  let gameBusy = $state(false);
   let profilesState = $state<ProfilesState>({
+    active_game_id: "dsr",
     active_profile_id: "default",
     profiles: [
       {
         id: "default",
+        game_id: "dsr",
         name: "Default",
         notes: null,
         db_folder: "superfarmledger_surreal.db",
@@ -115,8 +145,14 @@
       },
     ],
   });
+  let activeGameProfiles = $derived(
+    profilesState.profiles.filter(
+      (p) => (p.game_id || "dsr") === gamesState.active_game_id,
+    ),
+  );
   let activeProfile = $derived(
-    profilesState.profiles.find((p) => p.id === profilesState.active_profile_id) ??
+    activeGameProfiles.find((p) => p.id === profilesState.active_profile_id) ??
+      activeGameProfiles[0] ??
       profilesState.profiles[0],
   );
   let activeProfileName = $derived(activeProfile?.name ?? "Default");
@@ -273,11 +309,32 @@
       (sum, inc) =>
         sum +
         (inc.rate_per_million && inc.rate_per_million > 0
-          ? (inc.bits / 1_000_000) * inc.rate_per_million
+          ? (inc.bits / activeUnitDivisor) * inc.rate_per_million
           : 0),
       0,
     ),
   );
+
+  let periodCurrencyTotals = $derived.by<CurrencySummaryItem[]>(() => {
+    const map = new Map<string, CurrencySummaryItem>();
+    for (const inc of dateFilteredIncome) {
+      const cur = (inc.currency || "").trim() || activeDefaultCurrency;
+      let item = map.get(cur);
+      if (!item) {
+        item = { currency: cur, total: 0, sold: 0, unsold: 0 };
+        map.set(cur, item);
+      }
+      item.total += inc.bits;
+      if (inc.rate_per_million && inc.rate_per_million > 0) {
+        item.sold += inc.bits;
+      } else {
+        item.unsold += inc.bits;
+      }
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      a.currency.localeCompare(b.currency),
+    );
+  });
 
   let periodExpenseTotalIdr = $derived(
     dateFilteredExpenses.reduce((sum, exp) => sum + exp.amount_idr, 0),
@@ -303,12 +360,16 @@
     expiring_buffs_count: summary.expiring_buffs_count,
     active_subscriptions_count: summary.active_subscriptions_count,
     last_used_rate: summary.last_used_rate,
+    currency_totals: isPeriodFiltered
+      ? periodCurrencyTotals
+      : summary.currency_totals,
   });
 
   let filteredAccounts = $derived(
     accounts.filter((a) =>
       searchQuery
         ? a.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+          (a.faction && a.faction.toLowerCase().includes(searchQuery.toLowerCase())) ||
           (a.notes && a.notes.toLowerCase().includes(searchQuery.toLowerCase()))
         : true,
     ),
@@ -321,6 +382,8 @@
             inc.session_label
               .toLowerCase()
               .includes(searchQuery.toLowerCase())) ||
+          (inc.currency &&
+            inc.currency.toLowerCase().includes(searchQuery.toLowerCase())) ||
           inc.date.includes(searchQuery) ||
           (inc.notes &&
             inc.notes.toLowerCase().includes(searchQuery.toLowerCase()))
@@ -344,7 +407,7 @@
       (sum, inc) =>
         sum +
         (inc.rate_per_million && inc.rate_per_million > 0
-          ? (inc.bits / 1_000_000) * inc.rate_per_million
+          ? (inc.bits / activeUnitDivisor) * inc.rate_per_million
           : 0),
       0,
     ),
@@ -376,14 +439,90 @@
   );
 
   // ==========================================
-  // Backend Data & Profile Synchronization
+  // Backend Data, Games & Profile Synchronization
   // ==========================================
-  async function loadProfiles() {
+  async function loadGamesAndProfiles() {
     try {
-      profilesState = await api.getProfiles();
+      const [gState, pState] = await Promise.all([
+        api.getGames(),
+        api.getProfiles(),
+      ]);
+      gamesState = gState;
+      profilesState = pState;
     } catch (err) {
-      console.error("Failed to load profiles:", err);
+      console.error("Failed to load games/profiles:", err);
     }
+  }
+
+  async function handleSwitchGame(gameId: string) {
+    if (gameBusy || gameId === gamesState.active_game_id) return;
+    gameBusy = true;
+    try {
+      const res = await api.switchGame(gameId);
+      gamesState = res.games;
+      profilesState = res.profiles;
+      resetTransientPageState();
+      await loadData();
+    } catch (err) {
+      showAlert(t("game.switchErrorTitle"), String(err));
+    } finally {
+      gameBusy = false;
+    }
+  }
+
+  async function handleCreateGame(input: CreateGameInput): Promise<boolean> {
+    if (gameBusy) return false;
+    gameBusy = true;
+    try {
+      const res = await api.createGame(input);
+      gamesState = res.games;
+      profilesState = res.profiles;
+      resetTransientPageState();
+      await loadData();
+      gameDialogOpen = false;
+      return true;
+    } catch (err) {
+      showAlert(t("game.createErrorTitle"), String(err));
+      return false;
+    } finally {
+      gameBusy = false;
+    }
+  }
+
+  async function handleUpdateGame(input: UpdateGameInput): Promise<boolean> {
+    if (gameBusy) return false;
+    gameBusy = true;
+    try {
+      gamesState = await api.updateGame(input);
+      await loadData();
+      return true;
+    } catch (err) {
+      showAlert(t("game.updateErrorTitle"), String(err));
+      return false;
+    } finally {
+      gameBusy = false;
+    }
+  }
+
+  function handleRequestDeleteGame(game: GameOption) {
+    requestConfirm({
+      title: t("game.deleteConfirmTitle", { name: game.name }),
+      description: t("game.deleteConfirmDesc", { name: game.name }),
+      confirmText: t("game.deleteConfirmBtn"),
+      confirmVariant: "destructive",
+      onConfirm: async () => {
+        if (gameBusy) return;
+        gameBusy = true;
+        try {
+          gamesState = await api.deleteGame(game.id);
+          profilesState = await api.getProfiles();
+        } catch (err) {
+          showAlert(t("game.deleteErrorTitle"), String(err));
+        } finally {
+          gameBusy = false;
+        }
+      },
+    });
   }
 
   function resetTransientPageState() {
@@ -512,6 +651,7 @@
   async function handleCreateIncome(data: {
     bitsM: number;
     rate?: number | null;
+    currency?: string | null;
     date: string;
     session?: string;
     notes?: string;
@@ -521,8 +661,9 @@
       await api.createIncome({
         date: data.date,
         session_label: data.session || null,
-        bits: data.bitsM * 1_000_000,
+        bits: data.bitsM * activeUnitDivisor,
         rate_per_million: data.rate && data.rate > 0 ? Number(data.rate) : null,
+        currency: data.currency || null,
         notes: data.notes || null,
       });
       addEntryDialogOpen = false;
@@ -544,6 +685,7 @@
     data: {
       bitsM: number;
       rate?: number | null;
+      currency?: string | null;
       date: string;
       session?: string;
       notes?: string;
@@ -555,8 +697,9 @@
         id,
         date: data.date,
         session_label: data.session || null,
-        bits: data.bitsM * 1_000_000,
+        bits: data.bitsM * activeUnitDivisor,
         rate_per_million: data.rate && data.rate > 0 ? Number(data.rate) : null,
+        currency: data.currency || null,
         notes: data.notes || null,
       });
       addEntryDialogOpen = false;
@@ -659,6 +802,7 @@
     name: string;
     notes?: string;
     category?: AccountCategory;
+    faction?: string | null;
   }) {
     if (!data.name) return;
     try {
@@ -666,6 +810,7 @@
         name: data.name,
         notes: data.notes || null,
         category: data.category || "active",
+        faction: data.faction || null,
       });
       addEntryDialogOpen = false;
       editingItem = null;
@@ -683,7 +828,7 @@
 
   async function handleUpdateAccount(
     id: RecordIdLike,
-    data: { name: string; notes?: string; category: AccountCategory },
+    data: { name: string; notes?: string; category: AccountCategory; faction?: string | null },
   ) {
     if (!data.name) return;
     try {
@@ -692,6 +837,7 @@
         name: data.name,
         notes: data.notes || null,
         category: data.category,
+        faction: data.faction || null,
       });
       addEntryDialogOpen = false;
       editingItem = null;
@@ -1023,7 +1169,7 @@
   }
 
   onMount(() => {
-    loadProfiles().then(() => loadData());
+    loadGamesAndProfiles().then(() => loadData());
     const timer = window.setInterval(() => {
       nowTick = new Date();
     }, 30_000);
@@ -1034,27 +1180,20 @@
 <div
   class="min-h-screen bg-background text-foreground flex flex-col font-sans select-none"
 >
-  <!-- 1. TOP WINDOW BAR (Brand, Game Selector, DB Status, Language Switcher, Theme Toggle) -->
+  <!-- 1. TOP WINDOW BAR (Brand, Profile Switcher, Game Selector, DB Status, Scale, Language, Theme, Refresh, Backup) -->
   <TopBar
     {loading}
-    bind:selectedGame
-    profiles={profilesState.profiles}
+    games={gamesState.games}
+    activeGameId={gamesState.active_game_id}
+    profiles={activeGameProfiles}
+    allProfiles={profilesState.profiles}
     activeProfileId={profilesState.active_profile_id}
+    onSwitchGame={handleSwitchGame}
+    onOpenGames={() => (gameDialogOpen = true)}
     onSwitchProfile={handleSwitchProfile}
     onOpenProfiles={() => (profileDialogOpen = true)}
     onRefresh={loadData}
     onOpenBackup={() => (backupDialogOpen = true)}
-    onSelectComingSoon={(game) => {
-      showAlert(
-        t("topbar.comingSoonTitle"),
-        t("topbar.comingSoonDesc", { game: game.name }),
-      );
-    }}
-    onAddGame={() =>
-      showAlert(
-        t("topbar.comingSoonTitle"),
-        t("topbar.comingSoonDesc", { game: "Game Integrations" }),
-      )}
   />
 
   <!-- 2. MAIN VIEWPORT -->
@@ -1106,6 +1245,7 @@
       <!-- 4-Card Overview KPI Grid -->
       <KpiGrid
         summary={periodSummary}
+        activeGame={selectedGame}
         incomeCount={dateFilteredIncome.length}
         expensesCount={dateFilteredExpenses.length}
       />
@@ -1232,6 +1372,7 @@
               accounts={filteredAccounts}
               buffs={buffsList}
               subscriptions={subsList}
+              factions={selectedGame.factions ?? []}
               now={nowTick}
               onManageAccount={(acc) => (managingAccount = acc)}
               onEditAccount={handleEditAccount}
@@ -1246,6 +1387,7 @@
               incomeList={filteredIncome}
               totalIncomeIdr={filteredIncomeTotalIdr}
               periodLabel={isPeriodFiltered ? activeDateRange.label : ""}
+              activeGame={selectedGame}
               onEditIncome={handleEditIncome}
               onDeleteIncome={handleDeleteIncome}
             />
@@ -1271,6 +1413,7 @@
     bind:open={addEntryDialogOpen}
     entryType={dialogEntryType}
     lastUsedRate={summary.last_used_rate}
+    activeGame={selectedGame}
     {editingItem}
     onCreateIncome={handleCreateIncome}
     onUpdateIncome={handleUpdateIncome}
@@ -1318,7 +1461,7 @@
   <!-- 6. SAVE PROFILE MANAGEMENT MODAL DIALOG -->
   <ProfileDialog
     bind:open={profileDialogOpen}
-    profiles={profilesState.profiles}
+    profiles={activeGameProfiles}
     activeProfileId={profilesState.active_profile_id}
     busy={profileBusy}
     onSwitch={handleSwitchProfile}
@@ -1327,7 +1470,19 @@
     onRequestDelete={handleRequestDeleteProfile}
   />
 
-  <!-- 7. CONFIRMATION & ALERT MODAL DIALOG -->
+  <!-- 7. GAME MANAGEMENT MODAL DIALOG -->
+  <GameDialog
+    bind:open={gameDialogOpen}
+    games={gamesState.games}
+    activeGameId={gamesState.active_game_id}
+    busy={gameBusy}
+    onSwitch={handleSwitchGame}
+    onCreate={handleCreateGame}
+    onUpdate={handleUpdateGame}
+    onRequestDelete={handleRequestDeleteGame}
+  />
+
+  <!-- 8. CONFIRMATION & ALERT MODAL DIALOG -->
   <ConfirmDialog
     bind:open={confirmDialog.open}
     title={confirmDialog.title}

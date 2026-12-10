@@ -11,32 +11,62 @@
   import { Badge } from "$lib/components/ui/badge";
   import { CoinsIcon as Coins, TrashIcon as Trash2, PencilSimpleIcon as Pencil, CalendarBlank } from "phosphor-svelte";
   import TablePagination from "./TablePagination.svelte";
-  import { formatIdr, formatBits } from "$lib/formatters.js";
+  import { formatIdr, formatCurrencyUnits } from "$lib/formatters.js";
   import { i18n, t } from "$lib/i18n/index.svelte.js";
-  import type { Income, RecordIdLike } from "$lib/types.js";
+  import type { GameOption, Income, RecordIdLike } from "$lib/types.js";
 
   let {
     incomeList = [],
     totalIncomeIdr = 0,
     periodLabel = "",
+    activeGame,
     onEditIncome = () => {},
     onDeleteIncome = () => {},
   }: {
     incomeList: Income[];
     totalIncomeIdr: number;
     periodLabel?: string;
+    activeGame: GameOption;
     onEditIncome?: (inc: Income) => void;
     onDeleteIncome: (id: RecordIdLike) => void;
   } = $props();
 
-  // Status filter state & derived items
+  let currencyName = $derived(activeGame.currency_name || "Bits");
+  let unitDivisor = $derived(
+    activeGame.unit_divisor && activeGame.unit_divisor > 0
+      ? activeGame.unit_divisor
+      : 1_000_000,
+  );
+  let unitLabel = $derived(activeGame.unit_label ?? "M");
+  let rateUnitLabel = $derived(activeGame.rate_unit_label || "1M");
+  let availableCurrencies = $derived(
+    activeGame.available_currencies && activeGame.available_currencies.length > 0
+      ? activeGame.available_currencies
+      : [currencyName],
+  );
+  let hasMultiCurrencies = $derived(availableCurrencies.length > 1);
+
+  // Status & optional currency filter state
   let statusFilter = $state<"all" | "sold" | "unsold">("all");
+  let currencyFilter = $state<string>("all");
+
+  $effect(() => {
+    if (!hasMultiCurrencies) {
+      currencyFilter = "all";
+    }
+  });
+
+  let currencyScopedIncome = $derived(
+    currencyFilter === "all"
+      ? incomeList
+      : incomeList.filter((inc) => (inc.currency || currencyName) === currencyFilter),
+  );
 
   let soldItems = $derived(
-    incomeList.filter((inc) => inc.rate_per_million && inc.rate_per_million > 0),
+    currencyScopedIncome.filter((inc) => inc.rate_per_million && inc.rate_per_million > 0),
   );
   let unsoldItems = $derived(
-    incomeList.filter((inc) => !inc.rate_per_million || inc.rate_per_million <= 0),
+    currencyScopedIncome.filter((inc) => !inc.rate_per_million || inc.rate_per_million <= 0),
   );
 
   let soldCount = $derived(soldItems.length);
@@ -51,7 +81,7 @@
 
   let filteredIncome = $derived(
     statusFilter === "all"
-      ? incomeList
+      ? currencyScopedIncome
       : statusFilter === "sold"
         ? soldItems
         : unsoldItems,
@@ -124,6 +154,33 @@
         </Select.Content>
       </Select.Root>
 
+      {#if hasMultiCurrencies}
+        <Select.Root
+          value={currencyFilter}
+          onValueChange={(val: string) => {
+            if (val) currencyFilter = val;
+            currentPage = 1;
+          }}
+        >
+          <Select.Trigger class="h-7.5 w-auto px-2.5 py-1 text-xs bg-card border-border cursor-pointer">
+            <span class="text-muted-foreground mr-1">{t('dialog.currencyLabel')}:</span>
+            <span class="font-medium text-foreground">
+              {currencyFilter === "all" ? t('income.filterAllCurrencies') : currencyFilter}
+            </span>
+          </Select.Trigger>
+          <Select.Content>
+            <Select.Item value="all" label={t('income.filterAllCurrencies')}>
+              {t('income.filterAllCurrencies')}
+            </Select.Item>
+            {#each availableCurrencies as cur}
+              <Select.Item value={cur} label={cur}>
+                {cur}
+              </Select.Item>
+            {/each}
+          </Select.Content>
+        </Select.Root>
+      {/if}
+
       {#if periodLabel}
         <Badge
           variant="outline"
@@ -135,15 +192,27 @@
       {/if}
     </div>
 
-    <div class="flex items-center gap-3 font-mono text-[11px] text-muted-foreground">
-      <span class="text-emerald-600 dark:text-emerald-400 font-semibold">
-        ✓ {formatBits(totalBitsSold, i18n.current)} ({t('income.soldCount', { count: soldCount })})
-      </span>
-      <span>·</span>
-      <span class="text-amber-600 dark:text-amber-400 font-semibold">
-        ⏳ {formatBits(totalBitsUnsold, i18n.current)} ({t('income.unsoldCount', { count: unsoldCount })})
-      </span>
-    </div>
+    {#if !hasMultiCurrencies || currencyFilter !== "all"}
+      <div class="flex items-center gap-3 font-mono text-[11px] text-muted-foreground">
+        <span class="text-emerald-600 dark:text-emerald-400 font-semibold">
+          ✓ {formatCurrencyUnits(totalBitsSold, i18n.current, unitDivisor, unitLabel)} ({t('income.soldCount', { count: soldCount })})
+        </span>
+        <span>·</span>
+        <span class="text-amber-600 dark:text-amber-400 font-semibold">
+          ⏳ {formatCurrencyUnits(totalBitsUnsold, i18n.current, unitDivisor, unitLabel)} ({t('income.unsoldCount', { count: unsoldCount })})
+        </span>
+      </div>
+    {:else}
+      <div class="flex items-center gap-3 font-mono text-[11px] text-muted-foreground">
+        <span class="text-emerald-600 dark:text-emerald-400 font-semibold">
+          ✓ {t('income.soldCount', { count: soldCount })}
+        </span>
+        <span>·</span>
+        <span class="text-amber-600 dark:text-amber-400 font-semibold">
+          ⏳ {t('income.unsoldCount', { count: unsoldCount })}
+        </span>
+      </div>
+    {/if}
   </div>
 
   <div class="overflow-x-auto">
@@ -152,8 +221,14 @@
         <Table.Row class="bg-muted/40 hover:bg-muted/40">
           <Table.Head class="w-36 text-xs font-semibold">{t('income.thDate')}</Table.Head>
           <Table.Head class="text-xs font-semibold">{t('income.thSession')}</Table.Head>
-          <Table.Head class="w-44 text-right text-xs font-semibold">{t('income.thBits')}</Table.Head>
-          <Table.Head class="w-36 text-right text-xs font-semibold">{t('income.thRate')}</Table.Head>
+          <Table.Head class="w-44 text-right text-xs font-semibold">
+            {hasMultiCurrencies
+              ? t('income.thCurrencyAmount', { currency: t('dialog.currencyLabel').toUpperCase() })
+              : t('income.thCurrencyAmount', { currency: currencyName.toUpperCase() })}
+          </Table.Head>
+          <Table.Head class="w-36 text-right text-xs font-semibold">
+            {t('income.thRateDynamic', { unit: rateUnitLabel })}
+          </Table.Head>
           <Table.Head class="w-44 text-right text-xs font-semibold">{t('income.thAmount')}</Table.Head>
           <Table.Head class="text-right w-24 text-xs font-semibold">{t('income.thActions')}</Table.Head>
         </Table.Row>
@@ -169,7 +244,15 @@
               {/if}
             </Table.Cell>
             <Table.Cell class="text-right font-mono font-semibold text-xs text-primary">
-              {formatBits(inc.bits, i18n.current)}
+              <span>{formatCurrencyUnits(inc.bits, i18n.current, unitDivisor, unitLabel)}</span>
+              {#if hasMultiCurrencies}
+                <Badge
+                  variant="outline"
+                  class="ml-1.5 h-4.5 px-1.5 text-[10px] font-sans font-semibold bg-primary/10 text-primary border-primary/25"
+                >
+                  {inc.currency || currencyName}
+                </Badge>
+              {/if}
             </Table.Cell>
             <Table.Cell class="text-right font-mono text-xs text-muted-foreground">
               {#if inc.rate_per_million && inc.rate_per_million > 0}
@@ -197,7 +280,7 @@
             </Table.Cell>
             <Table.Cell class="text-right font-mono font-bold text-xs text-foreground">
               {#if inc.rate_per_million && inc.rate_per_million > 0}
-                {formatIdr((inc.bits / 1_000_000) * inc.rate_per_million)}
+                {formatIdr((inc.bits / unitDivisor) * inc.rate_per_million)}
               {:else}
                 <span class="text-muted-foreground text-xs italic font-normal">—</span>
               {/if}

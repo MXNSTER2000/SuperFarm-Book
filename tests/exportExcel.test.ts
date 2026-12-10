@@ -262,4 +262,71 @@ describe('Excel Export Engine Unit Tests', () => {
       });
     }
   });
+
+  test('Multi-currency & dynamic unit divisor works for RF Online 1B scale', async () => {
+    const rfGame: GameOption = {
+      id: 'rf',
+      name: 'RF Online',
+      code: 'RF · Race/Gold',
+      initial: 'R',
+      currency_name: 'Disena',
+      available_currencies: ['Disena', 'Dalant', 'CP', 'Gold'],
+      factions: [
+        { name: 'Bellato', currency: 'Dalant' },
+        { name: 'Cora', currency: 'Disena' },
+      ],
+      unit_label: 'B',
+      unit_divisor: 1_000_000_000,
+      rate_unit_label: '1B',
+      default_rate: 25_000,
+    };
+
+    const wb = await buildExcelWorkbook({
+      game: rfGame,
+      summary: {
+        total_bits: 2_000_000_000,
+        total_bits_sold: 2_000_000_000,
+        total_bits_unsold: 0,
+        total_income_idr: 50_000,
+        total_expenses_idr: 0,
+        net_profit_idr: 50_000,
+        expiring_buffs_count: 0,
+        active_subscriptions_count: 0,
+        last_used_rate: 25_000,
+      },
+      income: [
+        {
+          id: 'inc:rf1',
+          date: '2026-12-10',
+          session_label: 'Cora Chip Breaker',
+          bits: 2_000_000_000,
+          rate_per_million: 25_000,
+          currency: 'Disena',
+          created_at: '2026-12-10T00:00:00Z',
+        },
+      ],
+      expenses: [],
+      accounts: [
+        {
+          id: 'acc:rf1',
+          name: 'Cora-01',
+          faction: 'Cora',
+          category: 'active',
+          active: true,
+          created_at: '2026-12-10T00:00:00Z',
+        },
+      ],
+      buffs: [],
+      subscriptions: [],
+    });
+
+    const sheetIncome = wb.getWorksheet('Income & Sales')!;
+    const row2Amount = sheetIncome.getCell('E2').value as any;
+    assert.strictEqual(row2Amount.formula, 'IF(D2>0, (C2/1000000000)*D2, 0)');
+    assert.strictEqual(row2Amount.result, 50_000);
+    assert.strictEqual(sheetIncome.getCell('H2').value, 'Disena');
+
+    const sheetAccounts = wb.getWorksheet('Accounts & Bots')!;
+    assert.strictEqual(sheetAccounts.getCell('I2').value, 'Cora');
+  });
 });

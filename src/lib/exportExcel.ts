@@ -32,6 +32,13 @@ export async function buildExcelWorkbook(
   const { game, summary, income, expenses, accounts, buffs, subscriptions } =
     params;
 
+  const currencyName = game.currency_name || "Bits";
+  const unitDivisor =
+    game.unit_divisor && game.unit_divisor > 0 ? game.unit_divisor : 1_000_000;
+  const rateUnitLabel = game.rate_unit_label || "1M";
+  const hasMultiCurrencies = (game.available_currencies?.length ?? 1) > 1;
+  const hasFactions = (game.factions?.length ?? 0) > 0;
+
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Super Farm App";
   workbook.lastModifiedBy = "Super Farm App";
@@ -105,15 +112,19 @@ export async function buildExcelWorkbook(
     views: [{ state: "frozen", ySplit: 1 }],
   });
 
-  sheetIncome.columns = [
+  const incomeColumns = [
     { header: "Date", key: "date", width: 14 },
     { header: "Session / Buyer", key: "session", width: 28 },
-    { header: "Bits Farmed", key: "bits", width: 18 },
-    { header: "Rate / 1M (IDR)", key: "rate", width: 18 },
+    { header: `${currencyName} Farmed`, key: "bits", width: 18 },
+    { header: `Rate / ${rateUnitLabel} (IDR)`, key: "rate", width: 18 },
     { header: "Amount (IDR)", key: "amount", width: 20 },
     { header: "Status", key: "status", width: 14 },
     { header: "Notes", key: "notes", width: 32 },
   ];
+  if (hasMultiCurrencies) {
+    incomeColumns.push({ header: "Currency", key: "currency", width: 14 });
+  }
+  sheetIncome.columns = incomeColumns;
 
   // Style header row
   const incomeHeaderRow = sheetIncome.getRow(1);
@@ -135,17 +146,17 @@ export async function buildExcelWorkbook(
     const bitsVal = Number(inc.bits) || 0;
     const rateVal = inc.rate_per_million ? Number(inc.rate_per_million) : 0;
     const isSold = rateVal > 0;
-    const expectedAmount = isSold ? (bitsVal / 1_000_000) * rateVal : 0;
+    const expectedAmount = isSold ? (bitsVal / unitDivisor) * rateVal : 0;
 
     row.getCell(1).value = inc.date;
     row.getCell(2).value = inc.session_label || "-";
     row.getCell(3).value = bitsVal;
     row.getCell(4).value = rateVal > 0 ? rateVal : "-";
 
-    // Dynamic Formula: =IF(D{row}>0, (C{row}/1000000)*D{row}, 0)
+    // Dynamic Formula: =IF(D{row}>0, (C{row}/{unitDivisor})*D{row}, 0)
     if (rateVal > 0) {
       row.getCell(5).value = {
-        formula: `IF(D${incomeCurrentRow}>0, (C${incomeCurrentRow}/1000000)*D${incomeCurrentRow}, 0)`,
+        formula: `IF(D${incomeCurrentRow}>0, (C${incomeCurrentRow}/${unitDivisor})*D${incomeCurrentRow}, 0)`,
         result: expectedAmount,
       };
     } else {
@@ -154,6 +165,10 @@ export async function buildExcelWorkbook(
 
     row.getCell(6).value = isSold ? "Sold" : "Unsold";
     row.getCell(7).value = inc.notes || "";
+    if (hasMultiCurrencies) {
+      row.getCell(8).value = inc.currency || currencyName;
+      row.getCell(8).alignment = { horizontal: "center", vertical: "middle" };
+    }
 
     // Formatting
     row.getCell(1).alignment = { horizontal: "center", vertical: "middle" };
@@ -346,7 +361,7 @@ export async function buildExcelWorkbook(
     views: [{ state: "frozen", ySplit: 1 }],
   });
 
-  sheetAccounts.columns = [
+  const accountColumns = [
     { header: "Account / Bot", key: "name", width: 26 },
     { header: "Category", key: "category", width: 16 },
     { header: "Active Status", key: "status", width: 16 },
@@ -356,6 +371,10 @@ export async function buildExcelWorkbook(
     { header: "End Date", key: "end_date", width: 14 },
     { header: "Renewal Cost (IDR)", key: "cost", width: 22 },
   ];
+  if (hasFactions) {
+    accountColumns.push({ header: "Race / Faction", key: "faction", width: 16 });
+  }
+  sheetAccounts.columns = accountColumns;
 
   const accountsHeaderRow = sheetAccounts.getRow(1);
   accountsHeaderRow.height = 26;
@@ -401,6 +420,10 @@ export async function buildExcelWorkbook(
     row.getCell(7).alignment = { horizontal: "center", vertical: "middle" };
     row.getCell(8).numFmt = '"Rp "#,##0';
     row.getCell(8).alignment = { horizontal: "right", vertical: "middle" };
+    if (hasFactions) {
+      row.getCell(9).value = acc.faction || "-";
+      row.getCell(9).alignment = { horizontal: "center", vertical: "middle" };
+    }
 
     row.eachCell({ includeEmpty: true }, (cell) => {
       cell.font = fontData;
@@ -435,6 +458,10 @@ export async function buildExcelWorkbook(
     row.getCell(7).alignment = { horizontal: "center", vertical: "middle" };
     row.getCell(8).numFmt = '"Rp "#,##0';
     row.getCell(8).alignment = { horizontal: "right", vertical: "middle" };
+    if (hasFactions) {
+      row.getCell(9).value = "-";
+      row.getCell(9).alignment = { horizontal: "center", vertical: "middle" };
+    }
 
     row.eachCell({ includeEmpty: true }, (cell) => {
       cell.font = fontData;
@@ -534,13 +561,13 @@ export async function buildExcelWorkbook(
   });
 
   // Dynamic KPI Rows linked to Income and Expenses sheets!
-  // Row 8: Bits Farmed
-  sheetSummary.getCell("B8").value = "Total Bits Farmed";
+  // Row 8: Currency Farmed
+  sheetSummary.getCell("B8").value = `Total ${currencyName} Farmed`;
   sheetSummary.getCell("C8").value = {
     formula: `'Income & Sales'!C${incomeTotalRowIndex}`,
     result: summary.total_bits,
   };
-  sheetSummary.getCell("D8").value = "Bits";
+  sheetSummary.getCell("D8").value = hasMultiCurrencies ? "Mixed" : currencyName;
   sheetSummary.getCell("E8").value = "='Income & Sales'!C" + incomeTotalRowIndex;
 
   // Row 9: Gross Income

@@ -14,6 +14,7 @@ export interface Account {
   name: string;
   notes?: string;
   category?: AccountCategory;
+  faction?: string | null;
   active: boolean;
   created_at: string;
   updated_at?: string;
@@ -23,6 +24,7 @@ export interface CreateAccountInput {
   name: string;
   notes?: string | null;
   category?: AccountCategory;
+  faction?: string | null;
 }
 
 export interface UpdateAccountCategoryInput {
@@ -35,6 +37,7 @@ export interface UpdateAccountInput {
   name: string;
   notes?: string | null;
   category: AccountCategory;
+  faction?: string | null;
 }
 
 export interface Income {
@@ -43,6 +46,7 @@ export interface Income {
   session_label?: string;
   bits: number;
   rate_per_million?: number | null;
+  currency?: string | null;
   notes?: string;
   created_at: string;
 }
@@ -53,6 +57,7 @@ export interface UpdateIncomeInput {
   session_label?: string | null;
   bits: number;
   rate_per_million?: number | null;
+  currency?: string | null;
   notes?: string | null;
 }
 
@@ -102,6 +107,13 @@ export interface Subscription {
   notes?: string;
 }
 
+export interface CurrencySummaryItem {
+  currency: string;
+  total: number;
+  sold: number;
+  unsold: number;
+}
+
 export interface BitFarmSummary {
   total_bits: number;
   total_bits_sold: number;
@@ -113,15 +125,60 @@ export interface BitFarmSummary {
   expiring_buffs_count: number;
   active_subscriptions_count: number;
   last_used_rate: number;
+  currency_totals?: CurrencySummaryItem[];
+}
+
+export interface FactionCurrency {
+  name: string;
+  currency: string;
 }
 
 export interface GameOption {
   id: string;
   name: string;
-  sub: string;
+  sub?: string;
   code: string;
   initial: string;
-  active: boolean;
+  active?: boolean;
+  currency_name?: string;
+  available_currencies?: string[];
+  factions?: FactionCurrency[];
+  unit_label?: string;
+  unit_divisor?: number;
+  rate_unit_label?: string;
+  default_rate?: number;
+  is_builtin?: boolean;
+  created_at?: string;
+}
+
+export interface GamesState {
+  active_game_id: string;
+  games: GameOption[];
+}
+
+export interface CreateGameInput {
+  name: string;
+  code: string;
+  currency_name: string;
+  available_currencies: string[];
+  factions: FactionCurrency[];
+  unit_label: string;
+  unit_divisor: number;
+  rate_unit_label: string;
+  default_rate: number;
+}
+
+export interface UpdateGameInput {
+  id: string;
+  name: string;
+  code: string;
+  currency_name: string;
+  available_currencies: string[];
+  factions: FactionCurrency[];
+  unit_label: string;
+  unit_divisor: number;
+  rate_unit_label: string;
+  default_rate: number;
 }
 
 export interface DatabaseBackup {
@@ -192,6 +249,7 @@ export interface RepairDatabaseResult {
 
 export interface ProfileEntry {
   id: string;
+  game_id: string;
   name: string;
   notes?: string | null;
   db_folder: string;
@@ -200,8 +258,14 @@ export interface ProfileEntry {
 }
 
 export interface ProfilesState {
+  active_game_id: string;
   active_profile_id: string;
   profiles: ProfileEntry[];
+}
+
+export interface SwitchGameResponse {
+  games: GamesState;
+  profiles: ProfilesState;
 }
 
 export interface CreateProfileInput {

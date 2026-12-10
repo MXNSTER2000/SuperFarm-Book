@@ -22,6 +22,11 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::get_games,
+            commands::switch_game,
+            commands::create_game,
+            commands::update_game,
+            commands::delete_game,
             commands::get_profiles,
             commands::create_profile,
             commands::switch_profile,

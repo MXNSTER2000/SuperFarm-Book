@@ -7,10 +7,11 @@ use crate::db::{
 };
 use crate::models::{
     Account, BitFarmSummary, Buff, CreateAccountInput, CreateBuffInput, CreateExpenseInput,
-    CreateIncomeInput, CreateProfileInput, CreateSubscriptionInput, DatabaseBackup, Expense,
-    ImportBackupResult, Income, ProfilesStateResponse, RepairDatabaseResult, Settings,
-    Subscription, UpdateAccountCategoryInput, UpdateAccountInput, UpdateBuffInput,
-    UpdateExpenseInput, UpdateIncomeInput, UpdateProfileInput,
+    CreateGameInput, CreateIncomeInput, CreateProfileInput, CreateSubscriptionInput,
+    CurrencySummaryItem, DatabaseBackup, Expense, GamesStateResponse, ImportBackupResult, Income,
+    ProfilesStateResponse, RepairDatabaseResult, Settings, Subscription, SwitchGameResponse,
+    UpdateAccountCategoryInput, UpdateAccountInput, UpdateBuffInput, UpdateExpenseInput,
+    UpdateGameInput, UpdateIncomeInput, UpdateProfileInput,
 };
 use crate::profiles::ProfileManager;
 
@@ -91,7 +92,44 @@ fn account_id_variants(key: &str) -> (String, String) {
     (format!("account:{}", key), format!("account:⟨{}⟩", key))
 }
 
-// ----------------- PROFILES -----------------
+// ----------------- GAMES & PROFILES -----------------
+
+#[tauri::command]
+pub async fn get_games(manager: State<'_, ProfileManager>) -> Result<GamesStateResponse, String> {
+    Ok(manager.list_games().await)
+}
+
+#[tauri::command]
+pub async fn switch_game(
+    manager: State<'_, ProfileManager>,
+    game_id: String,
+) -> Result<SwitchGameResponse, String> {
+    manager.switch_game(game_id).await
+}
+
+#[tauri::command]
+pub async fn create_game(
+    manager: State<'_, ProfileManager>,
+    input: CreateGameInput,
+) -> Result<SwitchGameResponse, String> {
+    manager.create_game(input).await
+}
+
+#[tauri::command]
+pub async fn update_game(
+    manager: State<'_, ProfileManager>,
+    input: UpdateGameInput,
+) -> Result<GamesStateResponse, String> {
+    manager.update_game(input).await
+}
+
+#[tauri::command]
+pub async fn delete_game(
+    manager: State<'_, ProfileManager>,
+    game_id: String,
+) -> Result<GamesStateResponse, String> {
+    manager.delete_game(game_id).await
+}
 
 #[tauri::command]
 pub async fn get_profiles(
@@ -136,6 +174,13 @@ pub async fn delete_profile(
 
 #[tauri::command]
 pub async fn get_summary(manager: State<'_, ProfileManager>) -> Result<BitFarmSummary, String> {
+    let active_game = manager.active_game().await?;
+    let unit_divisor = if active_game.unit_divisor > 0.0 {
+        active_game.unit_divisor
+    } else {
+        1_000_000.0
+    };
+    let default_currency = active_game.currency_name.clone();
     let db = manager.active_db().await?;
     let income_list: Vec<Income> = db
         .select("income")
@@ -167,21 +212,45 @@ pub async fn get_summary(manager: State<'_, ProfileManager>) -> Result<BitFarmSu
     let last_used_rate = settings
         .first()
         .and_then(|s| s.last_used_rate)
-        .unwrap_or(15000.0);
+        .unwrap_or(active_game.default_rate);
 
     let mut total_bits = 0.0;
     let mut total_bits_sold = 0.0;
     let mut total_bits_unsold = 0.0;
     let mut total_income_idr = 0.0;
+    let mut currency_map: std::collections::BTreeMap<String, CurrencySummaryItem> =
+        std::collections::BTreeMap::new();
+
     for inc in income_list {
+        let cur_name = inc
+            .currency
+            .clone()
+            .filter(|c| !c.trim().is_empty())
+            .unwrap_or_else(|| default_currency.clone());
+
+        let entry = currency_map
+            .entry(cur_name.clone())
+            .or_insert(CurrencySummaryItem {
+                currency: cur_name,
+                total: 0.0,
+                sold: 0.0,
+                unsold: 0.0,
+            });
+
         total_bits += inc.bits;
+        entry.total += inc.bits;
+
         if let Some(rate) = inc.rate_per_million.filter(|r| *r > 0.0) {
             total_bits_sold += inc.bits;
-            total_income_idr += (inc.bits / 1_000_000.0) * rate;
+            entry.sold += inc.bits;
+            total_income_idr += (inc.bits / unit_divisor) * rate;
         } else {
             total_bits_unsold += inc.bits;
+            entry.unsold += inc.bits;
         }
     }
+
+    let currency_totals: Vec<CurrencySummaryItem> = currency_map.into_values().collect();
 
     let mut total_expenses_idr = 0.0;
     for exp in expense_list {
@@ -224,6 +293,7 @@ pub async fn get_summary(manager: State<'_, ProfileManager>) -> Result<BitFarmSu
         expiring_buffs_count,
         active_subscriptions_count,
         last_used_rate,
+        currency_totals,
     })
 }
 
@@ -263,6 +333,13 @@ pub async fn create_account(
     if let Some(notes) = input.notes {
         content.insert("notes".into(), serde_json::json!(notes));
     }
+    if let Some(faction) = input
+        .faction
+        .map(|f| f.trim().to_string())
+        .filter(|f| !f.is_empty())
+    {
+        content.insert("faction".into(), serde_json::json!(faction));
+    }
     content.insert("category".into(), serde_json::json!(category));
     content.insert("active".into(), serde_json::json!(is_first));
     content.insert("created_at".into(), serde_json::json!(now));
@@ -293,11 +370,16 @@ pub async fn update_account(
         .notes
         .map(|n| n.trim().to_string())
         .filter(|n| !n.is_empty());
+    let trimmed_faction = input
+        .faction
+        .map(|f| f.trim().to_string())
+        .filter(|f| !f.is_empty());
 
     let query = "UPDATE type::thing('account', $id) MERGE {
         name: $name,
         notes: $notes,
         category: $category,
+        faction: $faction,
         updated_at: $updated_at
     } RETURN AFTER";
 
@@ -307,6 +389,7 @@ pub async fn update_account(
         .bind(("name", input.name.trim().to_string()))
         .bind(("notes", trimmed_notes))
         .bind(("category", input.category))
+        .bind(("faction", trimmed_faction))
         .bind(("updated_at", now))
         .await
         .map_err(|e| format!("Failed to update account: {}", e))?;
@@ -410,6 +493,13 @@ pub async fn create_income(
     if let Some(rate) = input.rate_per_million {
         content.insert("rate_per_million".into(), serde_json::json!(rate));
     }
+    if let Some(currency) = input
+        .currency
+        .map(|c| c.trim().to_string())
+        .filter(|c| !c.is_empty())
+    {
+        content.insert("currency".into(), serde_json::json!(currency));
+    }
     if let Some(notes) = input.notes {
         content.insert("notes".into(), serde_json::json!(notes));
     }
@@ -445,11 +535,17 @@ pub async fn update_income(
         validate_non_negative(rate, "rate_per_million")?;
     }
 
+    let trimmed_currency = input
+        .currency
+        .map(|c| c.trim().to_string())
+        .filter(|c| !c.is_empty());
+
     let query = "UPDATE type::thing('income', $id) MERGE {
         date: $date,
         session_label: $session_label,
         bits: $bits,
         rate_per_million: $rate_per_million,
+        currency: $currency,
         notes: $notes
     } RETURN AFTER";
 
@@ -460,6 +556,7 @@ pub async fn update_income(
         .bind(("session_label", input.session_label))
         .bind(("bits", input.bits))
         .bind(("rate_per_million", input.rate_per_million))
+        .bind(("currency", trimmed_currency))
         .bind(("notes", input.notes))
         .await
         .map_err(|e| format!("Failed to update income: {}", e))?;

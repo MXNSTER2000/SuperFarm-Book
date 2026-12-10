@@ -3,6 +3,7 @@ import assert from 'node:assert';
 import {
   formatIdr,
   formatBits,
+  formatCurrencyUnits,
   formatNumberDots,
   parseDotsToNumber,
   calculateDaysLeft,
@@ -28,6 +29,13 @@ describe('Formatters and Utilities Unit Tests', () => {
     assert.strictEqual(formatBits(50_000_000, 'id'), '50 M');
     assert.strictEqual(formatBits(1_500_000, 'id'), '1,5 M');
     assert.strictEqual(formatBits(1_500_000, 'en'), '1.5 M');
+  });
+
+  test('formatCurrencyUnits supports custom unit divisors and labels across games', () => {
+    assert.strictEqual(formatCurrencyUnits(2_500_000_000, 'en', 1_000_000_000, 'B'), '2.5 B');
+    assert.strictEqual(formatCurrencyUnits(2_500_000_000, 'id', 1_000_000_000, 'B'), '2,5 B');
+    assert.strictEqual(formatCurrencyUnits(750_000, 'id', 1_000, 'K'), '750 K');
+    assert.strictEqual(formatCurrencyUnits(2500, 'id', 1, ''), '2.500');
   });
 
   test('toIdString extracts ids from diverse SurrealDB representations', () => {

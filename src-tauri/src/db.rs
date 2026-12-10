@@ -68,6 +68,23 @@ pub async fn open_profile_db(
     legacy_app_data_dir: Option<&Path>,
     seed_starter_account: bool,
 ) -> Result<AppDb, String> {
+    open_profile_db_with_defaults(
+        db_path,
+        legacy_app_data_dir,
+        seed_starter_account,
+        "Digimon Super Rumble Bit Farm",
+        15000.0,
+    )
+    .await
+}
+
+pub async fn open_profile_db_with_defaults(
+    db_path: &Path,
+    legacy_app_data_dir: Option<&Path>,
+    seed_starter_account: bool,
+    default_farm_name: &str,
+    default_rate: f64,
+) -> Result<AppDb, String> {
     if let Some(parent) = db_path.parent() {
         std::fs::create_dir_all(parent)
             .map_err(|e| format!("Failed to create profile directory: {}", e))?;
@@ -107,7 +124,7 @@ pub async fn open_profile_db(
         .await
         .map_err(|e| format!("Failed to initialize schema: {}", e))?;
 
-    seed_default_data_with_options(&db, seed_starter_account)
+    seed_default_data_with_defaults(&db, seed_starter_account, default_farm_name, default_rate)
         .await
         .map_err(|e| format!("Failed to seed initial data: {}", e))?;
 
@@ -136,6 +153,7 @@ pub async fn init_schema(db: &AppDb) -> Result<(), Box<surrealdb::Error>> {
         DEFINE FIELD IF NOT EXISTS name ON TABLE account TYPE string;
         DEFINE FIELD OVERWRITE notes ON TABLE account TYPE option<string | null>;
         DEFINE FIELD OVERWRITE category ON TABLE account TYPE option<string | null>;
+        DEFINE FIELD OVERWRITE faction ON TABLE account TYPE option<string | null>;
         DEFINE FIELD IF NOT EXISTS active ON TABLE account TYPE bool;
         DEFINE FIELD IF NOT EXISTS created_at ON TABLE account TYPE string;
         DEFINE FIELD IF NOT EXISTS updated_at ON TABLE account TYPE string;
@@ -145,6 +163,7 @@ pub async fn init_schema(db: &AppDb) -> Result<(), Box<surrealdb::Error>> {
         DEFINE FIELD OVERWRITE session_label ON TABLE income TYPE option<string | null>;
         DEFINE FIELD IF NOT EXISTS bits ON TABLE income TYPE number;
         DEFINE FIELD OVERWRITE rate_per_million ON TABLE income TYPE option<number | null>;
+        DEFINE FIELD OVERWRITE currency ON TABLE income TYPE option<string | null>;
         DEFINE FIELD OVERWRITE notes ON TABLE income TYPE option<string | null>;
         DEFINE FIELD IF NOT EXISTS created_at ON TABLE income TYPE string;
 
@@ -206,14 +225,29 @@ pub async fn seed_default_data_with_options(
     db: &AppDb,
     seed_starter_account: bool,
 ) -> Result<(), Box<surrealdb::Error>> {
+    seed_default_data_with_defaults(
+        db,
+        seed_starter_account,
+        "Digimon Super Rumble Bit Farm",
+        15000.0,
+    )
+    .await
+}
+
+pub async fn seed_default_data_with_defaults(
+    db: &AppDb,
+    seed_starter_account: bool,
+    default_farm_name: &str,
+    default_rate: f64,
+) -> Result<(), Box<surrealdb::Error>> {
     // Seed default settings if empty.
     if let Ok(settings) = db.select::<Vec<Settings>>("settings").await {
         if settings.is_empty() {
             let _: Option<Settings> = db
                 .create("settings")
                 .content(serde_json::json!({
-                    "farm_name": "Digimon Super Rumble Bit Farm",
-                    "last_used_rate": 15000.0,
+                    "farm_name": default_farm_name,
+                    "last_used_rate": default_rate,
                 }))
                 .await?;
         }
@@ -279,6 +313,7 @@ pub async fn export_db_snapshot(db: &AppDb) -> Result<DatabaseBackup, String> {
                 name: a.name,
                 notes: a.notes,
                 category: a.category,
+                faction: a.faction,
                 active: a.active,
                 created_at: a.created_at,
                 updated_at: a.updated_at,
@@ -292,6 +327,7 @@ pub async fn export_db_snapshot(db: &AppDb) -> Result<DatabaseBackup, String> {
                 session_label: i.session_label,
                 bits: i.bits,
                 rate_per_million: i.rate_per_million,
+                currency: i.currency,
                 notes: i.notes,
                 created_at: i.created_at,
             })
@@ -371,6 +407,9 @@ pub async fn restore_db_snapshot(
         if let Some(category) = a.category {
             content.insert("category".into(), serde_json::json!(category));
         }
+        if let Some(faction) = a.faction {
+            content.insert("faction".into(), serde_json::json!(faction));
+        }
         content.insert("active".into(), serde_json::json!(a.active));
         content.insert("created_at".into(), serde_json::json!(a.created_at));
         content.insert("updated_at".into(), serde_json::json!(a.updated_at));
@@ -402,6 +441,9 @@ pub async fn restore_db_snapshot(
         content.insert("bits".into(), serde_json::json!(i.bits));
         if let Some(rate) = i.rate_per_million {
             content.insert("rate_per_million".into(), serde_json::json!(rate));
+        }
+        if let Some(currency) = i.currency {
+            content.insert("currency".into(), serde_json::json!(currency));
         }
         if let Some(notes) = i.notes {
             content.insert("notes".into(), serde_json::json!(notes));

@@ -20,6 +20,10 @@ import type {
   ProfilesState,
   CreateProfileInput,
   UpdateProfileInput,
+  GamesState,
+  CreateGameInput,
+  UpdateGameInput,
+  SwitchGameResponse,
 } from "./types.js";
 import { toIdString, toRecordKey } from "./formatters.js";
 
@@ -33,6 +37,7 @@ export const api = {
     name: string;
     notes?: string | null;
     category?: AccountCategory;
+    faction?: string | null;
   }): Promise<Account> => invoke("create_account", { input }),
   updateAccount: (input: UpdateAccountInput): Promise<Account> =>
     invoke("update_account", { input: { ...input, id: toIdString(input.id) } }),
@@ -53,6 +58,7 @@ export const api = {
     session_label?: string | null;
     bits: number;
     rate_per_million?: number | null;
+    currency?: string | null;
     notes?: string | null;
   }): Promise<Income> => invoke("create_income", { input }),
   updateIncome: (input: UpdateIncomeInput): Promise<Income> =>
@@ -133,7 +139,17 @@ export const api = {
   importBackupJson: (backup: DatabaseBackup): Promise<ImportBackupResult> =>
     invoke("import_backup_json", { backup }),
 
-  // Profiles (Isolated Save Slots)
+  // Games & Profiles (Isolated Per-Game Save Slots)
+  getGames: (): Promise<GamesState> => invoke("get_games"),
+  switchGame: (gameId: string): Promise<SwitchGameResponse> =>
+    invoke("switch_game", { gameId }),
+  createGame: (input: CreateGameInput): Promise<SwitchGameResponse> =>
+    invoke("create_game", { input }),
+  updateGame: (input: UpdateGameInput): Promise<GamesState> =>
+    invoke("update_game", { input }),
+  deleteGame: (gameId: string): Promise<GamesState> =>
+    invoke("delete_game", { gameId }),
+
   getProfiles: (): Promise<ProfilesState> => invoke("get_profiles"),
   createProfile: (input: CreateProfileInput): Promise<ProfilesState> =>
     invoke("create_profile", { input }),

@@ -5,6 +5,7 @@
    * Uses semantic tokens from app.css and reactive i18n translations.
    */
   import * as Dialog from "$lib/components/ui/dialog";
+  import * as Select from "$lib/components/ui/select/index.js";
   import { Button } from "$lib/components/ui/button";
   import { Badge } from "$lib/components/ui/badge";
   import { Input } from "$lib/components/ui/input";
@@ -20,12 +21,14 @@
     Expense,
     AccountCategory,
     RecordIdLike,
+    GameOption,
   } from "$lib/types.js";
 
   let {
     open = $bindable(false),
     entryType = "income",
     lastUsedRate = 15000,
+    activeGame,
     editingItem = null,
     onCreateIncome = () => {},
     onUpdateIncome = () => {},
@@ -37,10 +40,12 @@
     open: boolean;
     entryType: "income" | "expense" | "account";
     lastUsedRate?: number;
+    activeGame: GameOption;
     editingItem?: Income | Expense | Account | null;
     onCreateIncome: (data: {
       bitsM: number;
       rate?: number | null;
+      currency?: string | null;
       date: string;
       session?: string;
       notes?: string;
@@ -50,6 +55,7 @@
       data: {
         bitsM: number;
         rate?: number | null;
+        currency?: string | null;
         date: string;
         session?: string;
         notes?: string;
@@ -70,17 +76,43 @@
         notes?: string;
       }
     ) => void;
-    onCreateAccount: (data: { name: string; notes?: string; category?: AccountCategory }) => void;
+    onCreateAccount: (data: {
+      name: string;
+      notes?: string;
+      category?: AccountCategory;
+      faction?: string | null;
+    }) => void;
     onUpdateAccount?: (
       id: RecordIdLike,
-      data: { name: string; notes?: string; category: AccountCategory }
+      data: {
+        name: string;
+        notes?: string;
+        category: AccountCategory;
+        faction?: string | null;
+      }
     ) => void;
   } = $props();
+
+  let currencyName = $derived(activeGame.currency_name || "Bits");
+  let unitDivisor = $derived(
+    activeGame.unit_divisor && activeGame.unit_divisor > 0
+      ? activeGame.unit_divisor
+      : 1_000_000,
+  );
+  let unitLabel = $derived(activeGame.unit_label || "1");
+  let rateUnitLabel = $derived(activeGame.rate_unit_label || "1M");
+  let availableCurrencies = $derived(
+    activeGame.available_currencies && activeGame.available_currencies.length > 0
+      ? activeGame.available_currencies
+      : [currencyName],
+  );
+  let factions = $derived(activeGame.factions ?? []);
 
   // Income form state
   let quickBitsM = $state<number>(50);
   let quickRate = $state<number | null>(null);
   let quickRateStr = $state("");
+  let quickCurrency = $state("Bits");
   let quickIncomeSession = $state("");
   let quickIncomeDate = $state(getTodayDateStr());
   let quickIncomeNotes = $state("");
@@ -167,6 +199,7 @@
   let newAccountName = $state("");
   let newAccountNotes = $state("");
   let newAccountCategory = $state<AccountCategory>("active");
+  let newAccountFaction = $state("");
 
   // Sync form inputs when editingItem changes or modal opens
   let lastLoadedEditId = $state<RecordIdLike | undefined>(undefined);
@@ -180,9 +213,10 @@
           lastLoadedEditId = itemId;
           if ("bits" in itemAny) {
             // Income item
-            quickBitsM = itemAny.bits / 1_000_000;
+            quickBitsM = itemAny.bits / unitDivisor;
             quickRate = itemAny.rate_per_million ?? null;
             quickRateStr = quickRate ? formatNumberDots(quickRate) : "";
+            quickCurrency = itemAny.currency || currencyName;
             quickIncomeDate = itemAny.date;
             quickIncomeSession = itemAny.session_label || "";
             quickIncomeNotes = itemAny.notes || "";
@@ -198,14 +232,16 @@
             newAccountName = itemAny.name || "";
             newAccountNotes = itemAny.notes || "";
             newAccountCategory = (itemAny.category as AccountCategory) || "active";
+            newAccountFaction = itemAny.faction || "";
           }
         }
       } else {
         if (lastLoadedEditId !== null) {
           lastLoadedEditId = null;
-          quickBitsM = 50;
+          quickBitsM = unitDivisor >= 1_000_000 ? 50 : 100;
           quickRate = null;
           quickRateStr = "";
+          quickCurrency = currencyName;
           quickIncomeDate = getTodayDateStr();
           quickIncomeSession = "";
           quickIncomeNotes = "";
@@ -217,6 +253,7 @@
           newAccountName = "";
           newAccountNotes = "";
           newAccountCategory = "active";
+          newAccountFaction = factions[0]?.name || "";
         }
       }
     } else {
@@ -226,10 +263,12 @@
 
   function submitIncome() {
     if (!quickIncomeDate || quickBitsM <= 0) return;
+    const chosenCurrency = availableCurrencies.length > 1 ? quickCurrency : null;
     if (editingItem && "bits" in editingItem) {
       onUpdateIncome?.(editingItem.id, {
         bitsM: quickBitsM,
         rate: quickRate && Number(quickRate) > 0 ? Number(quickRate) : null,
+        currency: chosenCurrency,
         date: quickIncomeDate,
         session: quickIncomeSession,
         notes: quickIncomeNotes,
@@ -238,6 +277,7 @@
       onCreateIncome({
         bitsM: quickBitsM,
         rate: quickRate && Number(quickRate) > 0 ? Number(quickRate) : null,
+        currency: chosenCurrency,
         date: quickIncomeDate,
         session: quickIncomeSession,
         notes: quickIncomeNotes,
@@ -272,21 +312,28 @@
 
   function submitAccount() {
     if (!newAccountName.trim()) return;
+    const chosenFaction =
+      factions.length > 0 && newAccountFaction.trim()
+        ? newAccountFaction.trim()
+        : null;
     if (editingItem && "name" in editingItem) {
       onUpdateAccount?.(editingItem.id, {
         name: newAccountName.trim(),
         notes: newAccountNotes.trim(),
         category: newAccountCategory,
+        faction: chosenFaction,
       });
     } else {
       onCreateAccount({
         name: newAccountName.trim(),
         notes: newAccountNotes.trim(),
         category: newAccountCategory,
+        faction: chosenFaction,
       });
       newAccountName = "";
       newAccountNotes = "";
       newAccountCategory = "active";
+      newAccountFaction = factions[0]?.name || "";
     }
   }
 </script>
@@ -296,7 +343,9 @@
     <Dialog.Header>
       <Dialog.Title class="text-base font-bold">
         {#if entryType === "income"}
-          {editingItem ? t('dialog.editIncome') : t('dialog.logIncome')}
+          {editingItem
+            ? t('dialog.editIncomeDynamic', { currency: availableCurrencies.length > 1 ? quickCurrency : currencyName })
+            : t('dialog.logIncomeDynamic', { currency: availableCurrencies.length > 1 ? quickCurrency : currencyName })}
         {:else if entryType === "expense"}
           {editingItem ? t('dialog.editExpense') : t('dialog.logExpense')}
         {:else}
@@ -305,7 +354,9 @@
       </Dialog.Title>
       <Dialog.Description class="text-xs text-muted-foreground">
         {#if entryType === "income"}
-          {editingItem ? t('dialog.editIncomeDesc') : t('dialog.logIncomeDesc')}
+          {editingItem
+            ? t('dialog.editIncomeDescDynamic', { currency: availableCurrencies.length > 1 ? quickCurrency : currencyName })
+            : t('dialog.logIncomeDescDynamic', { currency: availableCurrencies.length > 1 ? quickCurrency : currencyName, unit: rateUnitLabel })}
         {:else if entryType === "expense"}
           {editingItem ? t('dialog.editExpenseDesc') : t('dialog.logExpenseDesc')}
         {:else}
@@ -316,14 +367,40 @@
 
     {#if entryType === "income"}
       <div class="space-y-4 py-2">
+        {#if availableCurrencies.length > 1}
+          <div class="space-y-1">
+            <Label>{t('dialog.currencyLabel')}</Label>
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+              {#each availableCurrencies as cur}
+                <button
+                  type="button"
+                  class={`px-2.5 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
+                    quickCurrency === cur
+                      ? "border-primary bg-primary/15 text-primary"
+                      : "border-border bg-muted/30 text-muted-foreground hover:bg-muted"
+                  }`}
+                  onclick={() => (quickCurrency = cur)}
+                >
+                  {cur}
+                </button>
+              {/each}
+            </div>
+          </div>
+        {/if}
+
         <div class="grid grid-cols-2 gap-3">
           <div class="space-y-1">
-            <Label for="modal-bits">{t('dialog.bitsMillions')}</Label>
+            <Label for="modal-bits">
+              {t('dialog.amountUnit', {
+                currency: availableCurrencies.length > 1 ? quickCurrency : currencyName,
+                unit: unitLabel || rateUnitLabel,
+              })}
+            </Label>
             <Input id="modal-bits" type="number" step="any" bind:value={quickBitsM} class="font-mono" />
           </div>
           <div class="space-y-1">
             <Label for="modal-rate">
-              {t('dialog.ratePerMillion')} <span class="text-muted-foreground font-normal text-[11px]">({t('common.optional')})</span>
+              {t('dialog.ratePerUnit', { unit: rateUnitLabel })} <span class="text-muted-foreground font-normal text-[11px]">({t('common.optional')})</span>
             </Label>
             <Input
               id="modal-rate"
@@ -438,6 +515,34 @@
             onValueChange={(c) => (newAccountCategory = c)}
           />
         </div>
+
+        {#if factions.length > 0}
+          <div class="space-y-1">
+            <Label>{t('dialog.factionLabel')}</Label>
+            <Select.Root
+              value={newAccountFaction}
+              onValueChange={(val: string) => {
+                newAccountFaction = val;
+              }}
+            >
+              <Select.Trigger class="w-full h-9 text-xs bg-background border-border">
+                <span>
+                  {newAccountFaction
+                    ? `${newAccountFaction} (${factions.find((f) => f.name === newAccountFaction)?.currency || ""})`
+                    : t('dialog.factionPlaceholder')}
+                </span>
+              </Select.Trigger>
+              <Select.Content>
+                {#each factions as fac (fac.name)}
+                  <Select.Item value={fac.name} label={fac.name} class="text-xs">
+                    <span>{fac.name}</span>
+                    <span class="ml-auto text-[11px] text-muted-foreground">({fac.currency})</span>
+                  </Select.Item>
+                {/each}
+              </Select.Content>
+            </Select.Root>
+          </div>
+        {/if}
 
         <div class="space-y-1">
           <Label for="modal-acc-notes">{t('dialog.accountNotes')}</Label>

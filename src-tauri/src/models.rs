@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use serde::{Deserialize, Serialize};
 use surrealdb::RecordId;
 
@@ -8,6 +9,8 @@ pub struct Account {
     pub notes: Option<String>,
     #[serde(default = "default_category")]
     pub category: Option<String>,
+    #[serde(default)]
+    pub faction: Option<String>,
     pub active: bool,
     pub created_at: String,
     pub updated_at: String,
@@ -22,6 +25,8 @@ pub struct CreateAccountInput {
     pub name: String,
     pub notes: Option<String>,
     pub category: Option<String>,
+    #[serde(default)]
+    pub faction: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -36,6 +41,8 @@ pub struct UpdateAccountInput {
     pub name: String,
     pub notes: Option<String>,
     pub category: String,
+    #[serde(default)]
+    pub faction: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -44,7 +51,9 @@ pub struct Income {
     pub date: String,                  // YYYY-MM-DD
     pub session_label: Option<String>, // e.g. "Morning grind"
     pub bits: f64,                     // Absolute count (e.g. 50,000,000)
-    pub rate_per_million: Option<f64>, // Optional: e.g. 15,000 IDR per 1M (if sold)
+    pub rate_per_million: Option<f64>, // Optional: e.g. 15,000 IDR per unit (if sold)
+    #[serde(default)]
+    pub currency: Option<String>,      // Optional: e.g. "Disena" | "Dalant" | "CP" | "Gold"
     pub notes: Option<String>,
     pub created_at: String,
 }
@@ -54,7 +63,9 @@ pub struct CreateIncomeInput {
     pub date: String,
     pub session_label: Option<String>,
     pub bits: f64,
-    pub rate_per_million: Option<f64>, // Optional: e.g. 15,000 IDR per 1M (if sold)
+    pub rate_per_million: Option<f64>, // Optional: e.g. 15,000 IDR per unit (if sold)
+    #[serde(default)]
+    pub currency: Option<String>,
     pub notes: Option<String>,
 }
 
@@ -65,6 +76,8 @@ pub struct UpdateIncomeInput {
     pub session_label: Option<String>,
     pub bits: f64,
     pub rate_per_million: Option<f64>,
+    #[serde(default)]
+    pub currency: Option<String>,
     pub notes: Option<String>,
 }
 
@@ -155,6 +168,14 @@ pub struct Settings {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CurrencySummaryItem {
+    pub currency: String,
+    pub total: f64,
+    pub sold: f64,
+    pub unsold: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct BitFarmSummary {
     pub total_bits: f64,
     pub total_bits_sold: f64,
@@ -166,6 +187,8 @@ pub struct BitFarmSummary {
     pub expiring_buffs_count: usize,
     pub active_subscriptions_count: usize,
     pub last_used_rate: f64,
+    #[serde(default)]
+    pub currency_totals: Vec<CurrencySummaryItem>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -174,6 +197,8 @@ pub struct BackupAccount {
     pub name: String,
     pub notes: Option<String>,
     pub category: Option<String>,
+    #[serde(default)]
+    pub faction: Option<String>,
     pub active: bool,
     pub created_at: String,
     pub updated_at: String,
@@ -186,6 +211,8 @@ pub struct BackupIncome {
     pub session_label: Option<String>,
     pub bits: f64,
     pub rate_per_million: Option<f64>,
+    #[serde(default)]
+    pub currency: Option<String>,
     pub notes: Option<String>,
     pub created_at: String,
 }
@@ -252,9 +279,82 @@ pub struct RepairDatabaseResult {
     pub restored_accounts: usize,
 }
 
+fn default_game_id() -> String {
+    "dsr".to_string()
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct FactionCurrency {
+    pub name: String,
+    pub currency: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GameEntry {
+    pub id: String,
+    pub name: String,
+    pub code: String,
+    pub initial: String,
+    pub currency_name: String,
+    pub available_currencies: Vec<String>,
+    #[serde(default)]
+    pub factions: Vec<FactionCurrency>,
+    pub unit_label: String,
+    pub unit_divisor: f64,
+    pub rate_unit_label: String,
+    pub default_rate: f64,
+    pub is_builtin: bool,
+    pub created_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GamesRegistry {
+    pub active_game_id: String,
+    pub games: Vec<GameEntry>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct GamesStateResponse {
+    pub active_game_id: String,
+    pub games: Vec<GameEntry>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CreateGameInput {
+    pub name: String,
+    pub code: String,
+    pub currency_name: String,
+    #[serde(default)]
+    pub available_currencies: Vec<String>,
+    #[serde(default)]
+    pub factions: Vec<FactionCurrency>,
+    pub unit_label: String,
+    pub unit_divisor: f64,
+    pub rate_unit_label: String,
+    pub default_rate: f64,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateGameInput {
+    pub id: String,
+    pub name: String,
+    pub code: String,
+    pub currency_name: String,
+    #[serde(default)]
+    pub available_currencies: Vec<String>,
+    #[serde(default)]
+    pub factions: Vec<FactionCurrency>,
+    pub unit_label: String,
+    pub unit_divisor: f64,
+    pub rate_unit_label: String,
+    pub default_rate: f64,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProfileEntry {
     pub id: String,
+    #[serde(default = "default_game_id")]
+    pub game_id: String,
     pub name: String,
     pub notes: Option<String>,
     pub db_folder: String,
@@ -267,11 +367,14 @@ pub struct ProfilesRegistry {
     pub active_profile_id: String,
     pub profiles: Vec<ProfileEntry>,
     #[serde(default)]
+    pub last_profile_by_game: HashMap<String, String>,
+    #[serde(default)]
     pub pending_delete_folders: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct ProfilesStateResponse {
+    pub active_game_id: String,
     pub active_profile_id: String,
     pub profiles: Vec<ProfileEntry>,
 }
@@ -288,4 +391,10 @@ pub struct UpdateProfileInput {
     pub id: String,
     pub name: String,
     pub notes: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SwitchGameResponse {
+    pub games: GamesStateResponse,
+    pub profiles: ProfilesStateResponse,
 }
