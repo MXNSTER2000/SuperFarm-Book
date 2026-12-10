@@ -189,3 +189,29 @@ export interface RepairDatabaseResult {
   backup_folder: string;
   restored_accounts: number;
 }
+
+export interface ProfileEntry {
+  id: string;
+  name: string;
+  notes?: string | null;
+  db_folder: string;
+  created_at: string;
+  last_used_at: string;
+}
+
+export interface ProfilesState {
+  active_profile_id: string;
+  profiles: ProfileEntry[];
+}
+
+export interface CreateProfileInput {
+  name: string;
+  notes?: string | null;
+  mode: "blank" | "clone_current";
+}
+
+export interface UpdateProfileInput {
+  id: string;
+  name: string;
+  notes?: string | null;
+}

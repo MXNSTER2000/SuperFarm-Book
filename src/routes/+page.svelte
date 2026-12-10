@@ -25,6 +25,10 @@
     BitFarmSummary,
     GameOption,
     RecordIdLike,
+    ProfilesState,
+    ProfileEntry,
+    CreateProfileInput,
+    UpdateProfileInput,
   } from "$lib/types.js";
 
   // Section Components
@@ -38,6 +42,7 @@
   import AddEntryDialog from "$lib/components/dashboard/AddEntryDialog.svelte";
   import ConfirmDialog from "$lib/components/dashboard/ConfirmDialog.svelte";
   import BackupDialog from "$lib/components/dashboard/BackupDialog.svelte";
+  import ProfileDialog from "$lib/components/dashboard/ProfileDialog.svelte";
   import {
     type PeriodMode,
     type DateFilterRange,
@@ -95,6 +100,26 @@
   // Modal Dialog states
   let addEntryDialogOpen = $state(false);
   let backupDialogOpen = $state(false);
+  let profileDialogOpen = $state(false);
+  let profileBusy = $state(false);
+  let profilesState = $state<ProfilesState>({
+    active_profile_id: "default",
+    profiles: [
+      {
+        id: "default",
+        name: "Default",
+        notes: null,
+        db_folder: "superfarmledger_surreal.db",
+        created_at: "",
+        last_used_at: "",
+      },
+    ],
+  });
+  let activeProfile = $derived(
+    profilesState.profiles.find((p) => p.id === profilesState.active_profile_id) ??
+      profilesState.profiles[0],
+  );
+  let activeProfileName = $derived(activeProfile?.name ?? "Default");
   let dialogEntryType = $state<"income" | "expense" | "account">("income");
   let editingItem = $state<Income | Expense | Account | null>(null);
   let jsonFileInput = $state<HTMLInputElement | null>(null);
@@ -108,6 +133,7 @@
     try {
       const savedFileName = await exportDashboardToExcel({
         game: selectedGame,
+        profileName: activeProfileName,
         summary: periodSummary,
         income: isPeriodFiltered ? dateFilteredIncome : incomeList,
         expenses: isPeriodFiltered ? dateFilteredExpenses : expenseList,
@@ -350,8 +376,89 @@
   );
 
   // ==========================================
-  // Backend Data Synchronization
+  // Backend Data & Profile Synchronization
   // ==========================================
+  async function loadProfiles() {
+    try {
+      profilesState = await api.getProfiles();
+    } catch (err) {
+      console.error("Failed to load profiles:", err);
+    }
+  }
+
+  function resetTransientPageState() {
+    managingAccount = null;
+    editingItem = null;
+    addEntryDialogOpen = false;
+    searchQuery = "";
+    loadError = null;
+  }
+
+  async function handleSwitchProfile(profileId: string) {
+    if (profileBusy || profileId === profilesState.active_profile_id) return;
+    profileBusy = true;
+    try {
+      profilesState = await api.switchProfile(profileId);
+      resetTransientPageState();
+      await loadData();
+    } catch (err) {
+      showAlert(t("profile.switchErrorTitle"), String(err));
+    } finally {
+      profileBusy = false;
+    }
+  }
+
+  async function handleCreateProfile(input: CreateProfileInput): Promise<boolean> {
+    if (profileBusy) return false;
+    profileBusy = true;
+    try {
+      profilesState = await api.createProfile(input);
+      resetTransientPageState();
+      await loadData();
+      profileDialogOpen = false;
+      return true;
+    } catch (err) {
+      showAlert(t("profile.createErrorTitle"), String(err));
+      return false;
+    } finally {
+      profileBusy = false;
+    }
+  }
+
+  async function handleUpdateProfile(input: UpdateProfileInput): Promise<boolean> {
+    if (profileBusy) return false;
+    profileBusy = true;
+    try {
+      profilesState = await api.updateProfile(input);
+      return true;
+    } catch (err) {
+      showAlert(t("profile.updateErrorTitle"), String(err));
+      return false;
+    } finally {
+      profileBusy = false;
+    }
+  }
+
+  function handleRequestDeleteProfile(profile: ProfileEntry) {
+    requestConfirm({
+      title: t("profile.deleteConfirmTitle", { name: profile.name }),
+      description: t("profile.deleteConfirmDesc", { name: profile.name }),
+      confirmText: t("profile.deleteConfirmBtn"),
+      confirmVariant: "destructive",
+      onConfirm: async () => {
+        if (profileBusy) return;
+        profileBusy = true;
+        try {
+          profilesState = await api.deleteProfile(profile.id);
+        } catch (err) {
+          showAlert(t("profile.deleteErrorTitle"), String(err));
+        } finally {
+          profileBusy = false;
+        }
+      },
+    });
+  }
+
   async function loadData() {
     loading = true;
     loadError = null;
@@ -599,7 +706,13 @@
       const backup = await api.exportBackupJson();
       const jsonStr = JSON.stringify(backup, null, 2);
       const blob = new Blob([jsonStr], { type: "application/json" });
-      const defaultFileName = `super-farm-backup-${getTodayDateStr()}.json`;
+      const profileSlug = activeProfileName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+      const defaultFileName = profileSlug
+        ? `super-farm-backup-${profileSlug}-${getTodayDateStr()}.json`
+        : `super-farm-backup-${getTodayDateStr()}.json`;
       let savedFileName: string | null = null;
 
       if ("showSaveFilePicker" in window) {
@@ -910,7 +1023,7 @@
   }
 
   onMount(() => {
-    loadData();
+    loadProfiles().then(() => loadData());
     const timer = window.setInterval(() => {
       nowTick = new Date();
     }, 30_000);
@@ -925,6 +1038,10 @@
   <TopBar
     {loading}
     bind:selectedGame
+    profiles={profilesState.profiles}
+    activeProfileId={profilesState.active_profile_id}
+    onSwitchProfile={handleSwitchProfile}
+    onOpenProfiles={() => (profileDialogOpen = true)}
     onRefresh={loadData}
     onOpenBackup={() => (backupDialogOpen = true)}
     onSelectComingSoon={(game) => {
@@ -982,7 +1099,7 @@
           Dashboard
         </h2>
         <p class="text-xs sm:text-sm text-muted-foreground">
-          {getFormattedHeaderDate(nowTick, i18n.current)} ({selectedGame.name})
+          {getFormattedHeaderDate(nowTick, i18n.current)} ({selectedGame.name} · {activeProfileName})
         </p>
       </div>
 
@@ -1198,7 +1315,19 @@
     onImportJson={handleImportJsonTrigger}
   />
 
-  <!-- 6. CONFIRMATION & ALERT MODAL DIALOG -->
+  <!-- 6. SAVE PROFILE MANAGEMENT MODAL DIALOG -->
+  <ProfileDialog
+    bind:open={profileDialogOpen}
+    profiles={profilesState.profiles}
+    activeProfileId={profilesState.active_profile_id}
+    busy={profileBusy}
+    onSwitch={handleSwitchProfile}
+    onCreate={handleCreateProfile}
+    onUpdate={handleUpdateProfile}
+    onRequestDelete={handleRequestDeleteProfile}
+  />
+
+  <!-- 7. CONFIRMATION & ALERT MODAL DIALOG -->
   <ConfirmDialog
     bind:open={confirmDialog.open}
     title={confirmDialog.title}

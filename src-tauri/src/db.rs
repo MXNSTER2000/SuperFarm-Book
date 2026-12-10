@@ -1,13 +1,32 @@
 use std::path::{Path, PathBuf};
 
+use chrono::Utc;
 use surrealdb::Surreal;
 use surrealdb::engine::local::{Db, SurrealKv};
 
-use crate::models::{Account, Settings};
+use crate::models::{
+    Account, BackupAccount, BackupBuff, BackupExpense, BackupIncome, BackupSubscription, Buff,
+    DatabaseBackup, Expense, ImportBackupResult, Income, Settings, Subscription,
+};
 
 pub type AppDb = Surreal<Db>;
 
 pub struct AppDataDir(pub PathBuf);
+
+pub(crate) fn clean_record_key(raw: &str, table: &str) -> String {
+    let prefix = format!("{}:", table);
+    raw.trim()
+        .trim_start_matches(prefix.as_str())
+        .trim_matches(|c: char| c == '⟨' || c == '⟩' || c == '"' || c == '\'' || c.is_whitespace())
+        .to_string()
+}
+
+fn record_id_key(rid: &Option<surrealdb::RecordId>) -> String {
+    match rid {
+        Some(r) => r.key().to_string(),
+        None => String::new(),
+    }
+}
 
 pub fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
     std::fs::create_dir_all(dst)?;
@@ -23,37 +42,50 @@ pub fn copy_dir_all(src: &Path, dst: &Path) -> std::io::Result<()> {
     Ok(())
 }
 
-/// Creates a timestamped backup copy of `superfarmledger_surreal.db` inside `app_data_dir`.
-pub fn backup_db_dir(app_data_dir: &Path) -> Result<String, String> {
-    let db_path = app_data_dir.join("superfarmledger_surreal.db");
+/// Creates a timestamped backup copy of `db_path` inside its parent directory.
+pub fn backup_db_dir(db_path: &Path) -> Result<String, String> {
     if !db_path.exists() {
         return Err("Database directory does not exist".to_string());
     }
+    let parent = db_path
+        .parent()
+        .ok_or_else(|| "Invalid database path".to_string())?;
+    let base_name = db_path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("superfarmledger_surreal.db");
     let timestamp = chrono::Local::now().format("%Y%m%d_%H%M%S").to_string();
-    let backup_name = format!("superfarmledger_surreal.db.bak-{}", timestamp);
-    let backup_path = app_data_dir.join(&backup_name);
-    copy_dir_all(&db_path, &backup_path)
+    let backup_name = format!("{}.bak-{}", base_name, timestamp);
+    let backup_path = parent.join(&backup_name);
+    copy_dir_all(db_path, &backup_path)
         .map_err(|e| format!("Failed to create database backup: {}", e))?;
     Ok(backup_name)
 }
 
-pub async fn init_db(app_data_dir: PathBuf) -> Result<AppDb, String> {
-    std::fs::create_dir_all(&app_data_dir)
-        .map_err(|e| format!("Failed to create app data directory: {}", e))?;
+/// Opens a SurrealKV profile database at `db_path`, running optional legacy migration and schema/seed setup.
+pub async fn open_profile_db(
+    db_path: &Path,
+    legacy_app_data_dir: Option<&Path>,
+    seed_starter_account: bool,
+) -> Result<AppDb, String> {
+    if let Some(parent) = db_path.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| format!("Failed to create profile directory: {}", e))?;
+    }
 
-    let db_path = app_data_dir.join("superfarmledger_surreal.db");
-
-    // Seamless migration: If new DB does not exist, check for legacy DB and copy it
+    // Seamless migration for legacy single-DB installs when opening the default profile
     if !db_path.exists() {
-        let local_old = app_data_dir.join("digimon_farm_surreal.db");
-        if local_old.exists() {
-            let _ = copy_dir_all(&local_old, &db_path);
-        } else if let Some(parent) = app_data_dir.parent() {
-            let prev_old = parent
-                .join("com.gamefarm.ledger")
-                .join("digimon_farm_surreal.db");
-            if prev_old.exists() {
-                let _ = copy_dir_all(&prev_old, &db_path);
+        if let Some(app_data_dir) = legacy_app_data_dir {
+            let local_old = app_data_dir.join("digimon_farm_surreal.db");
+            if local_old.exists() {
+                let _ = copy_dir_all(&local_old, db_path);
+            } else if let Some(parent) = app_data_dir.parent() {
+                let prev_old = parent
+                    .join("com.gamefarm.ledger")
+                    .join("digimon_farm_surreal.db");
+                if prev_old.exists() {
+                    let _ = copy_dir_all(&prev_old, db_path);
+                }
             }
         }
     }
@@ -75,11 +107,19 @@ pub async fn init_db(app_data_dir: PathBuf) -> Result<AppDb, String> {
         .await
         .map_err(|e| format!("Failed to initialize schema: {}", e))?;
 
-    seed_default_data(&db)
+    seed_default_data_with_options(&db, seed_starter_account)
         .await
         .map_err(|e| format!("Failed to seed initial data: {}", e))?;
 
     Ok(db)
+}
+
+pub async fn init_db(app_data_dir: PathBuf) -> Result<AppDb, String> {
+    std::fs::create_dir_all(&app_data_dir)
+        .map_err(|e| format!("Failed to create app data directory: {}", e))?;
+
+    let db_path = app_data_dir.join("superfarmledger_surreal.db");
+    open_profile_db(&db_path, Some(&app_data_dir), true).await
 }
 
 pub async fn init_schema(db: &AppDb) -> Result<(), Box<surrealdb::Error>> {
@@ -159,6 +199,13 @@ pub async fn init_schema(db: &AppDb) -> Result<(), Box<surrealdb::Error>> {
 }
 
 pub async fn seed_default_data(db: &AppDb) -> Result<(), Box<surrealdb::Error>> {
+    seed_default_data_with_options(db, true).await
+}
+
+pub async fn seed_default_data_with_options(
+    db: &AppDb,
+    seed_starter_account: bool,
+) -> Result<(), Box<surrealdb::Error>> {
     // Seed default settings if empty.
     if let Ok(settings) = db.select::<Vec<Settings>>("settings").await {
         if settings.is_empty() {
@@ -172,24 +219,315 @@ pub async fn seed_default_data(db: &AppDb) -> Result<(), Box<surrealdb::Error>> 
         }
     }
 
-    // Seed a default account if the ledger is empty.
+    // Seed a default account only when requested (initial default profile or tests).
     // Note: if `select("account")` fails due to storage corruption, let the UI open and surface the recovery banner.
-    if let Ok(accounts) = db.select::<Vec<Account>>("account").await {
-        if accounts.is_empty() {
-            let now = chrono::Utc::now().to_rfc3339();
-            let _: Option<Account> = db
-                .create("account")
-                .content(serde_json::json!({
-                    "name": "Bot-01 (Main)",
-                    "notes": "Primary bit farmer",
-                    "category": "active",
-                    "active": true,
-                    "created_at": now,
-                    "updated_at": now,
-                }))
-                .await?;
+    if seed_starter_account {
+        if let Ok(accounts) = db.select::<Vec<Account>>("account").await {
+            if accounts.is_empty() {
+                let now = Utc::now().to_rfc3339();
+                let _: Option<Account> = db
+                    .create("account")
+                    .content(serde_json::json!({
+                        "name": "Bot-01 (Main)",
+                        "notes": "Primary bit farmer",
+                        "category": "active",
+                        "active": true,
+                        "created_at": now,
+                        "updated_at": now,
+                    }))
+                    .await?;
+            }
         }
     }
 
     Ok(())
+}
+
+/// Exports all ledger tables from `db` into a portable `DatabaseBackup` snapshot.
+pub async fn export_db_snapshot(db: &AppDb) -> Result<DatabaseBackup, String> {
+    let settings: Vec<Settings> = db.select("settings").await.unwrap_or_default();
+    let accounts: Vec<Account> = db
+        .select("account")
+        .await
+        .map_err(|e| format!("Failed to export accounts: {}", e))?;
+    let income: Vec<Income> = db
+        .select("income")
+        .await
+        .map_err(|e| format!("Failed to export income: {}", e))?;
+    let expenses: Vec<Expense> = db
+        .select("expense")
+        .await
+        .map_err(|e| format!("Failed to export expenses: {}", e))?;
+    let buffs: Vec<Buff> = db
+        .select("buff")
+        .await
+        .map_err(|e| format!("Failed to export buffs: {}", e))?;
+    let subscriptions: Vec<Subscription> = db
+        .select("subscription")
+        .await
+        .map_err(|e| format!("Failed to export subscriptions: {}", e))?;
+
+    Ok(DatabaseBackup {
+        version: 1,
+        app_version: env!("CARGO_PKG_VERSION").to_string(),
+        exported_at: Utc::now().to_rfc3339(),
+        settings,
+        accounts: accounts
+            .into_iter()
+            .map(|a| BackupAccount {
+                id: record_id_key(&a.id),
+                name: a.name,
+                notes: a.notes,
+                category: a.category,
+                active: a.active,
+                created_at: a.created_at,
+                updated_at: a.updated_at,
+            })
+            .collect(),
+        income: income
+            .into_iter()
+            .map(|i| BackupIncome {
+                id: record_id_key(&i.id),
+                date: i.date,
+                session_label: i.session_label,
+                bits: i.bits,
+                rate_per_million: i.rate_per_million,
+                notes: i.notes,
+                created_at: i.created_at,
+            })
+            .collect(),
+        expenses: expenses
+            .into_iter()
+            .map(|e| BackupExpense {
+                id: record_id_key(&e.id),
+                date: e.date,
+                label: e.label,
+                amount_idr: e.amount_idr,
+                notes: e.notes,
+                created_at: e.created_at,
+            })
+            .collect(),
+        buffs: buffs
+            .into_iter()
+            .map(|b| BackupBuff {
+                id: record_id_key(&b.id),
+                account_id: b.account_id,
+                name: b.name,
+                period: b.period,
+                started_at: b.started_at,
+                expires_at: b.expires_at,
+                cost_idr: b.cost_idr,
+                notes: b.notes,
+            })
+            .collect(),
+        subscriptions: subscriptions
+            .into_iter()
+            .map(|s| BackupSubscription {
+                id: record_id_key(&s.id),
+                account_id: s.account_id,
+                name: s.name,
+                start_date: s.start_date,
+                end_date: s.end_date,
+                cost_idr: s.cost_idr,
+                notes: s.notes,
+            })
+            .collect(),
+    })
+}
+
+/// Clears all tables in `db` and restores the given `DatabaseBackup` snapshot.
+pub async fn restore_db_snapshot(
+    db: &AppDb,
+    backup: DatabaseBackup,
+) -> Result<ImportBackupResult, String> {
+    if backup.version == 0 {
+        return Err("Invalid backup file format (version must be >= 1)".to_string());
+    }
+
+    db.query("DELETE settings; DELETE account; DELETE income; DELETE expense; DELETE buff; DELETE subscription;")
+        .await
+        .map_err(|e| format!("Failed to clear existing tables: {}", e))?;
+
+    for s in backup.settings {
+        let mut content = serde_json::Map::new();
+        content.insert("farm_name".into(), serde_json::json!(s.farm_name));
+        if let Some(rate) = s.last_used_rate {
+            content.insert("last_used_rate".into(), serde_json::json!(rate));
+        }
+        let _: Option<Settings> = db
+            .create("settings")
+            .content(serde_json::Value::Object(content))
+            .await
+            .map_err(|e| format!("Failed to restore settings: {}", e))?;
+    }
+
+    let mut accounts_count = 0usize;
+    for a in backup.accounts {
+        let mut content = serde_json::Map::new();
+        content.insert("name".into(), serde_json::json!(a.name));
+        if let Some(notes) = a.notes {
+            content.insert("notes".into(), serde_json::json!(notes));
+        }
+        if let Some(category) = a.category {
+            content.insert("category".into(), serde_json::json!(category));
+        }
+        content.insert("active".into(), serde_json::json!(a.active));
+        content.insert("created_at".into(), serde_json::json!(a.created_at));
+        content.insert("updated_at".into(), serde_json::json!(a.updated_at));
+
+        let key = clean_record_key(&a.id, "account");
+        if !key.is_empty() {
+            db.query("CREATE type::thing('account', $id) CONTENT $content")
+                .bind(("id", key))
+                .bind(("content", serde_json::Value::Object(content)))
+                .await
+                .map_err(|e| format!("Failed to restore account: {}", e))?;
+        } else {
+            let _: Option<Account> = db
+                .create("account")
+                .content(serde_json::Value::Object(content))
+                .await
+                .map_err(|e| format!("Failed to restore account: {}", e))?;
+        }
+        accounts_count += 1;
+    }
+
+    let mut income_count = 0usize;
+    for i in backup.income {
+        let mut content = serde_json::Map::new();
+        content.insert("date".into(), serde_json::json!(i.date));
+        if let Some(session) = i.session_label {
+            content.insert("session_label".into(), serde_json::json!(session));
+        }
+        content.insert("bits".into(), serde_json::json!(i.bits));
+        if let Some(rate) = i.rate_per_million {
+            content.insert("rate_per_million".into(), serde_json::json!(rate));
+        }
+        if let Some(notes) = i.notes {
+            content.insert("notes".into(), serde_json::json!(notes));
+        }
+        content.insert("created_at".into(), serde_json::json!(i.created_at));
+
+        let key = clean_record_key(&i.id, "income");
+        if !key.is_empty() {
+            db.query("CREATE type::thing('income', $id) CONTENT $content")
+                .bind(("id", key))
+                .bind(("content", serde_json::Value::Object(content)))
+                .await
+                .map_err(|e| format!("Failed to restore income: {}", e))?;
+        } else {
+            let _: Option<Income> = db
+                .create("income")
+                .content(serde_json::Value::Object(content))
+                .await
+                .map_err(|e| format!("Failed to restore income: {}", e))?;
+        }
+        income_count += 1;
+    }
+
+    let mut expenses_count = 0usize;
+    for e in backup.expenses {
+        let mut content = serde_json::Map::new();
+        content.insert("date".into(), serde_json::json!(e.date));
+        content.insert("label".into(), serde_json::json!(e.label));
+        content.insert("amount_idr".into(), serde_json::json!(e.amount_idr));
+        if let Some(notes) = e.notes {
+            content.insert("notes".into(), serde_json::json!(notes));
+        }
+        content.insert("created_at".into(), serde_json::json!(e.created_at));
+
+        let key = clean_record_key(&e.id, "expense");
+        if !key.is_empty() {
+            db.query("CREATE type::thing('expense', $id) CONTENT $content")
+                .bind(("id", key))
+                .bind(("content", serde_json::Value::Object(content)))
+                .await
+                .map_err(|err| format!("Failed to restore expense: {}", err))?;
+        } else {
+            let _: Option<Expense> = db
+                .create("expense")
+                .content(serde_json::Value::Object(content))
+                .await
+                .map_err(|err| format!("Failed to restore expense: {}", err))?;
+        }
+        expenses_count += 1;
+    }
+
+    let mut buffs_count = 0usize;
+    for b in backup.buffs {
+        let mut content = serde_json::Map::new();
+        content.insert(
+            "account_id".into(),
+            serde_json::json!(clean_record_key(&b.account_id, "account")),
+        );
+        content.insert("name".into(), serde_json::json!(b.name));
+        content.insert("period".into(), serde_json::json!(b.period));
+        content.insert("started_at".into(), serde_json::json!(b.started_at));
+        content.insert("expires_at".into(), serde_json::json!(b.expires_at));
+        if let Some(cost) = b.cost_idr {
+            content.insert("cost_idr".into(), serde_json::json!(cost));
+        }
+        if let Some(notes) = b.notes {
+            content.insert("notes".into(), serde_json::json!(notes));
+        }
+
+        let key = clean_record_key(&b.id, "buff");
+        if !key.is_empty() {
+            db.query("CREATE type::thing('buff', $id) CONTENT $content")
+                .bind(("id", key))
+                .bind(("content", serde_json::Value::Object(content)))
+                .await
+                .map_err(|e| format!("Failed to restore buff: {}", e))?;
+        } else {
+            let _: Option<Buff> = db
+                .create("buff")
+                .content(serde_json::Value::Object(content))
+                .await
+                .map_err(|e| format!("Failed to restore buff: {}", e))?;
+        }
+        buffs_count += 1;
+    }
+
+    let mut subscriptions_count = 0usize;
+    for s in backup.subscriptions {
+        let mut content = serde_json::Map::new();
+        content.insert(
+            "account_id".into(),
+            serde_json::json!(clean_record_key(&s.account_id, "account")),
+        );
+        content.insert("name".into(), serde_json::json!(s.name));
+        content.insert("start_date".into(), serde_json::json!(s.start_date));
+        content.insert("end_date".into(), serde_json::json!(s.end_date));
+        if let Some(cost) = s.cost_idr {
+            content.insert("cost_idr".into(), serde_json::json!(cost));
+        }
+        if let Some(notes) = s.notes {
+            content.insert("notes".into(), serde_json::json!(notes));
+        }
+
+        let key = clean_record_key(&s.id, "subscription");
+        if !key.is_empty() {
+            db.query("CREATE type::thing('subscription', $id) CONTENT $content")
+                .bind(("id", key))
+                .bind(("content", serde_json::Value::Object(content)))
+                .await
+                .map_err(|e| format!("Failed to restore subscription: {}", e))?;
+        } else {
+            let _: Option<Subscription> = db
+                .create("subscription")
+                .content(serde_json::Value::Object(content))
+                .await
+                .map_err(|e| format!("Failed to restore subscription: {}", e))?;
+        }
+        subscriptions_count += 1;
+    }
+
+    Ok(ImportBackupResult {
+        backup_folder: String::new(),
+        accounts: accounts_count,
+        income: income_count,
+        expenses: expenses_count,
+        buffs: buffs_count,
+        subscriptions: subscriptions_count,
+    })
 }

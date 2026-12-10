@@ -12,6 +12,7 @@
     TranslateIcon as Translate,
     MagnifyingGlassPlusIcon as MagnifyingGlassPlus,
     FloppyDisk,
+    UserSwitch,
   } from "phosphor-svelte";
   import { Button } from "$lib/components/ui/button";
   import { Badge } from "$lib/components/ui/badge";
@@ -20,11 +21,15 @@
   import { theme } from "$lib/theme.svelte.js";
   import { scale, SCALE_PRESETS } from "$lib/scale.svelte.js";
   import { i18n, t } from "$lib/i18n/index.svelte.js";
-  import type { GameOption } from "$lib/types.js";
+  import type { GameOption, ProfileEntry } from "$lib/types.js";
 
   let {
     loading = false,
     selectedGame = $bindable(),
+    profiles = [],
+    activeProfileId = "default",
+    onSwitchProfile = () => {},
+    onOpenProfiles = () => {},
     onRefresh = () => {},
     onAddGame = () => {},
     onSelectComingSoon = () => {},
@@ -32,11 +37,19 @@
   }: {
     loading?: boolean;
     selectedGame: GameOption;
+    profiles?: ProfileEntry[];
+    activeProfileId?: string;
+    onSwitchProfile?: (profileId: string) => void;
+    onOpenProfiles?: () => void;
     onRefresh?: () => void;
     onAddGame?: () => void;
     onSelectComingSoon?: (game: GameOption) => void;
     onOpenBackup?: () => void;
   } = $props();
+
+  let activeProfile = $derived(
+    profiles.find((p) => p.id === activeProfileId) ?? profiles[0],
+  );
 
   const availableGames: GameOption[] = [
     {
@@ -105,6 +118,75 @@
         </Tooltip.Root>
       </div>
     </div>
+
+    <div class="h-4 w-[1px] bg-border hidden sm:block"></div>
+
+    <!-- Save Profile Switcher Dropdown -->
+    <Tooltip.Root>
+      <Tooltip.Trigger>
+        {#snippet child({ props })}
+          <div {...props}>
+            <Select.Root
+              value={activeProfileId}
+              onValueChange={(val: string) => {
+                if (val && val !== activeProfileId) {
+                  onSwitchProfile(val);
+                }
+              }}
+            >
+              <Select.Trigger
+                class="h-8 w-auto max-w-[190px] px-2.5 py-1 rounded-lg border-border bg-card hover:bg-muted text-xs font-medium text-foreground flex items-center gap-1.5 transition-all cursor-pointer shadow-xs focus:ring-ring/40"
+              >
+                <UserSwitch class="w-3.5 h-3.5 text-primary shrink-0" weight="duotone" />
+                <span class="truncate font-semibold text-xs">
+                  {activeProfile?.name ?? "Default"}
+                </span>
+              </Select.Trigger>
+
+              <Select.Content class="w-64 p-1.5 space-y-1" align="start" sideOffset={6}>
+                <div
+                  class="px-2.5 py-1 text-[10px] font-bold text-muted-foreground uppercase tracking-wider"
+                >
+                  {t('topbar.selectProfile')}
+                </div>
+
+                {#each profiles as profile (profile.id)}
+                  <Select.Item
+                    value={profile.id}
+                    label={profile.name}
+                    class="p-2 rounded-lg text-xs cursor-pointer"
+                  >
+                    <div class="flex flex-col gap-0.5 min-w-0">
+                      <span class="font-semibold text-xs text-foreground truncate">
+                        {profile.name}
+                      </span>
+                      {#if profile.notes}
+                        <span class="text-[10.5px] text-muted-foreground truncate">
+                          {profile.notes}
+                        </span>
+                      {/if}
+                    </div>
+                  </Select.Item>
+                {/each}
+
+                <div class="my-1 border-t border-border"></div>
+
+                <button
+                  type="button"
+                  class="w-full text-left px-2.5 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10 rounded-lg transition-colors cursor-pointer"
+                  onclick={onOpenProfiles}
+                >
+                  {t('topbar.manageProfiles')}
+                </button>
+              </Select.Content>
+            </Select.Root>
+          </div>
+        {/snippet}
+      </Tooltip.Trigger>
+      <Tooltip.Content side="bottom" class="text-xs">
+        {t('topbar.profileTooltip', { name: activeProfile?.name ?? 'Default' })}
+      </Tooltip.Content>
+    </Tooltip.Root>
   </div>
 
   <!-- Right Cluster: Game Selector Dropdown + DB Status + Language Switcher + Theme Toggle + Refresh -->

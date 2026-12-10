@@ -251,3 +251,41 @@ pub struct RepairDatabaseResult {
     pub backup_folder: String,
     pub restored_accounts: usize,
 }
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProfileEntry {
+    pub id: String,
+    pub name: String,
+    pub notes: Option<String>,
+    pub db_folder: String,
+    pub created_at: String,
+    pub last_used_at: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProfilesRegistry {
+    pub active_profile_id: String,
+    pub profiles: Vec<ProfileEntry>,
+    #[serde(default)]
+    pub pending_delete_folders: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct ProfilesStateResponse {
+    pub active_profile_id: String,
+    pub profiles: Vec<ProfileEntry>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct CreateProfileInput {
+    pub name: String,
+    pub notes: Option<String>,
+    pub mode: String, // "blank" | "clone_current"
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct UpdateProfileInput {
+    pub id: String,
+    pub name: String,
+    pub notes: Option<String>,
+}

@@ -33,6 +33,9 @@ export interface Translations {
   'topbar.comingSoonBadge': string;
   'topbar.comingSoonTitle': string;
   'topbar.comingSoonDesc': string;
+  'topbar.selectProfile': string;
+  'topbar.manageProfiles': string;
+  'topbar.profileTooltip': string;
 
   // KPI
   'kpi.bitsFarmed': string;
@@ -302,6 +305,36 @@ export interface Translations {
   'backup.repairCompleteTitle': string;
   'backup.repairCompleteDesc': string;
   'backup.repairFailedTitle': string;
+  'profile.dialogTitle': string;
+  'profile.dialogDesc': string;
+  'profile.savedListTitle': string;
+  'profile.activeBadge': string;
+  'profile.switchBtn': string;
+  'profile.editTooltip': string;
+  'profile.deleteTooltip': string;
+  'profile.cannotDeleteActive': string;
+  'profile.cannotDeleteLast': string;
+  'profile.createSectionTitle': string;
+  'profile.nameLabel': string;
+  'profile.namePlaceholder': string;
+  'profile.notesLabel': string;
+  'profile.notesPlaceholder': string;
+  'profile.modeLabel': string;
+  'profile.modeBlankTitle': string;
+  'profile.modeBlankDesc': string;
+  'profile.modeCloneTitle': string;
+  'profile.modeCloneDesc': string;
+  'profile.createBtn': string;
+  'profile.saveRenameBtn': string;
+  'profile.cancelEditBtn': string;
+  'profile.deleteConfirmTitle': string;
+  'profile.deleteConfirmDesc': string;
+  'profile.deleteConfirmBtn': string;
+  'profile.switchErrorTitle': string;
+  'profile.createErrorTitle': string;
+  'profile.updateErrorTitle': string;
+  'profile.deleteErrorTitle': string;
+  'profile.createdAtLabel': string;
 }
 
 export type TranslationKey = keyof Translations;

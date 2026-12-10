@@ -1,6 +1,7 @@
 pub mod commands;
 pub mod db;
 pub mod models;
+pub mod profiles;
 
 use tauri::Manager;
 
@@ -13,13 +14,19 @@ pub fn run() {
                 .app_data_dir()
                 .unwrap_or_else(|_| std::path::PathBuf::from("./data"));
 
-            let db = tauri::async_runtime::block_on(db::init_db(app_data_dir.clone()))?;
+            let profile_manager =
+                tauri::async_runtime::block_on(profiles::ProfileManager::init(app_data_dir.clone()))?;
             app.manage(db::AppDataDir(app_data_dir));
-            app.manage(db);
+            app.manage(profile_manager);
 
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            commands::get_profiles,
+            commands::create_profile,
+            commands::switch_profile,
+            commands::update_profile,
+            commands::delete_profile,
             commands::get_summary,
             commands::get_accounts,
             commands::create_account,

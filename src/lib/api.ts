@@ -17,6 +17,9 @@ import type {
   DatabaseBackup,
   ImportBackupResult,
   RepairDatabaseResult,
+  ProfilesState,
+  CreateProfileInput,
+  UpdateProfileInput,
 } from "./types.js";
 import { toIdString, toRecordKey } from "./formatters.js";
 
@@ -129,4 +132,15 @@ export const api = {
   exportBackupJson: (): Promise<DatabaseBackup> => invoke("export_backup_json"),
   importBackupJson: (backup: DatabaseBackup): Promise<ImportBackupResult> =>
     invoke("import_backup_json", { backup }),
+
+  // Profiles (Isolated Save Slots)
+  getProfiles: (): Promise<ProfilesState> => invoke("get_profiles"),
+  createProfile: (input: CreateProfileInput): Promise<ProfilesState> =>
+    invoke("create_profile", { input }),
+  switchProfile: (profileId: string): Promise<ProfilesState> =>
+    invoke("switch_profile", { profileId }),
+  updateProfile: (input: UpdateProfileInput): Promise<ProfilesState> =>
+    invoke("update_profile", { input }),
+  deleteProfile: (profileId: string): Promise<ProfilesState> =>
+    invoke("delete_profile", { profileId }),
 };

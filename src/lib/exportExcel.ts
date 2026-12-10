@@ -17,6 +17,7 @@ import { toRecordKey } from "./formatters.ts";
 
 export interface ExportExcelParams {
   game: GameOption;
+  profileName?: string;
   summary: BitFarmSummary;
   income: Income[];
   expenses: Expense[];
@@ -701,7 +702,13 @@ export async function exportDashboardToExcel(
     params.game.id ||
     "Farm"
   ).replace(/[^a-zA-Z0-9]/g, "_");
-  const fileName = `SuperFarm_${cleanGameCode}_${timestamp}.xlsx`;
+  const cleanProfileSlug = (params.profileName || "")
+    .trim()
+    .replace(/[^a-zA-Z0-9_-]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+  const fileName = cleanProfileSlug
+    ? `SuperFarm_${cleanProfileSlug}_${cleanGameCode}_${timestamp}.xlsx`
+    : `SuperFarm_${cleanGameCode}_${timestamp}.xlsx`;
 
   // If running outside browser environment, return early
   if (typeof window === "undefined" || typeof document === "undefined") {

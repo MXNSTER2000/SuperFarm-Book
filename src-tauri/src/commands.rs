@@ -1,14 +1,18 @@
 use chrono::{DateTime, Local, NaiveDate, Utc};
 use tauri::State;
 
-use crate::db::{AppDataDir, AppDb, backup_db_dir, init_schema, seed_default_data};
-use crate::models::{
-    Account, BackupAccount, BackupBuff, BackupExpense, BackupIncome, BackupSubscription,
-    BitFarmSummary, Buff, CreateAccountInput, CreateBuffInput, CreateExpenseInput,
-    CreateIncomeInput, CreateSubscriptionInput, DatabaseBackup, Expense, ImportBackupResult,
-    Income, RepairDatabaseResult, Settings, Subscription, UpdateAccountCategoryInput,
-    UpdateAccountInput, UpdateBuffInput, UpdateExpenseInput, UpdateIncomeInput,
+use crate::db::{
+    AppDb, backup_db_dir, clean_record_key, export_db_snapshot, init_schema,
+    restore_db_snapshot, seed_default_data,
 };
+use crate::models::{
+    Account, BitFarmSummary, Buff, CreateAccountInput, CreateBuffInput, CreateExpenseInput,
+    CreateIncomeInput, CreateProfileInput, CreateSubscriptionInput, DatabaseBackup, Expense,
+    ImportBackupResult, Income, ProfilesStateResponse, RepairDatabaseResult, Settings,
+    Subscription, UpdateAccountCategoryInput, UpdateAccountInput, UpdateBuffInput,
+    UpdateExpenseInput, UpdateIncomeInput, UpdateProfileInput,
+};
+use crate::profiles::ProfileManager;
 
 // ----------------- HELPERS -----------------
 
@@ -24,17 +28,13 @@ fn extract_key(raw: &str, table: &str) -> String {
                 .or_else(|| id_field.get("String").and_then(|v| v.as_str()))
         });
     if let Some(inner) = inner {
-        return clean_key(inner, table);
+        return clean_record_key(inner, table);
     }
-    clean_key(raw, table)
+    clean_record_key(raw, table)
 }
 
 fn clean_key(raw: &str, table: &str) -> String {
-    let prefix = format!("{}:", table);
-    raw.trim()
-        .trim_start_matches(prefix.as_str())
-        .trim_matches(|c: char| c == '⟨' || c == '⟩' || c == '"' || c == '\'' || c.is_whitespace())
-        .to_string()
+    clean_record_key(raw, table)
 }
 
 fn validate_non_empty(value: &str, field: &str) -> Result<(), String> {
@@ -91,10 +91,52 @@ fn account_id_variants(key: &str) -> (String, String) {
     (format!("account:{}", key), format!("account:⟨{}⟩", key))
 }
 
+// ----------------- PROFILES -----------------
+
+#[tauri::command]
+pub async fn get_profiles(
+    manager: State<'_, ProfileManager>,
+) -> Result<ProfilesStateResponse, String> {
+    Ok(manager.list_profiles().await)
+}
+
+#[tauri::command]
+pub async fn create_profile(
+    manager: State<'_, ProfileManager>,
+    input: CreateProfileInput,
+) -> Result<ProfilesStateResponse, String> {
+    manager.create_profile(input).await
+}
+
+#[tauri::command]
+pub async fn switch_profile(
+    manager: State<'_, ProfileManager>,
+    profile_id: String,
+) -> Result<ProfilesStateResponse, String> {
+    manager.switch_profile(profile_id).await
+}
+
+#[tauri::command]
+pub async fn update_profile(
+    manager: State<'_, ProfileManager>,
+    input: UpdateProfileInput,
+) -> Result<ProfilesStateResponse, String> {
+    manager.update_profile(input).await
+}
+
+#[tauri::command]
+pub async fn delete_profile(
+    manager: State<'_, ProfileManager>,
+    profile_id: String,
+) -> Result<ProfilesStateResponse, String> {
+    manager.delete_profile(profile_id).await
+}
+
 // ----------------- SUMMARY -----------------
 
 #[tauri::command]
-pub async fn get_summary(db: State<'_, AppDb>) -> Result<BitFarmSummary, String> {
+pub async fn get_summary(manager: State<'_, ProfileManager>) -> Result<BitFarmSummary, String> {
+    let db = manager.active_db().await?;
     let income_list: Vec<Income> = db
         .select("income")
         .await
@@ -188,7 +230,8 @@ pub async fn get_summary(db: State<'_, AppDb>) -> Result<BitFarmSummary, String>
 // ----------------- ACCOUNTS -----------------
 
 #[tauri::command]
-pub async fn get_accounts(db: State<'_, AppDb>) -> Result<Vec<Account>, String> {
+pub async fn get_accounts(manager: State<'_, ProfileManager>) -> Result<Vec<Account>, String> {
+    let db = manager.active_db().await?;
     let mut accounts: Vec<Account> = db
         .select("account")
         .await
@@ -200,10 +243,11 @@ pub async fn get_accounts(db: State<'_, AppDb>) -> Result<Vec<Account>, String> 
 
 #[tauri::command]
 pub async fn create_account(
-    db: State<'_, AppDb>,
+    manager: State<'_, ProfileManager>,
     input: CreateAccountInput,
 ) -> Result<Account, String> {
     validate_non_empty(&input.name, "name")?;
+    let db = manager.active_db().await?;
 
     let now = Utc::now().to_rfc3339();
     let existing: Vec<Account> = db
@@ -235,9 +279,10 @@ pub async fn create_account(
 
 #[tauri::command]
 pub async fn update_account(
-    db: State<'_, AppDb>,
+    manager: State<'_, ProfileManager>,
     input: UpdateAccountInput,
 ) -> Result<Account, String> {
+    let db = manager.active_db().await?;
     let key = extract_key(&input.id, "account");
     validate_non_empty(&key, "account id")?;
     validate_non_empty(&input.name, "name")?;
@@ -272,9 +317,10 @@ pub async fn update_account(
 
 #[tauri::command]
 pub async fn update_account_category(
-    db: State<'_, AppDb>,
+    manager: State<'_, ProfileManager>,
     input: UpdateAccountCategoryInput,
 ) -> Result<Account, String> {
+    let db = manager.active_db().await?;
     let key = extract_key(&input.id, "account");
     validate_non_empty(&key, "account id")?;
     validate_category(&input.category)?;
@@ -298,7 +344,8 @@ pub async fn update_account_category(
 }
 
 #[tauri::command]
-pub async fn delete_account(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
+pub async fn delete_account(manager: State<'_, ProfileManager>, id: String) -> Result<bool, String> {
+    let db = manager.active_db().await?;
     let key = extract_key(&id, "account");
     validate_non_empty(&key, "account id")?;
     let (prefixed, bracketed) = account_id_variants(&key);
@@ -329,7 +376,8 @@ pub async fn delete_account(db: State<'_, AppDb>, id: String) -> Result<bool, St
 // ----------------- INCOME -----------------
 
 #[tauri::command]
-pub async fn get_income_list(db: State<'_, AppDb>) -> Result<Vec<Income>, String> {
+pub async fn get_income_list(manager: State<'_, ProfileManager>) -> Result<Vec<Income>, String> {
+    let db = manager.active_db().await?;
     let mut response = db
         .query("SELECT * FROM income ORDER BY date DESC, created_at DESC")
         .await
@@ -341,9 +389,10 @@ pub async fn get_income_list(db: State<'_, AppDb>) -> Result<Vec<Income>, String
 
 #[tauri::command]
 pub async fn create_income(
-    db: State<'_, AppDb>,
+    manager: State<'_, ProfileManager>,
     input: CreateIncomeInput,
 ) -> Result<Income, String> {
+    let db = manager.active_db().await?;
     validate_date(&input.date, "date")?;
     validate_positive(input.bits, "bits")?;
     if let Some(rate) = input.rate_per_million {
@@ -384,9 +433,10 @@ pub async fn create_income(
 
 #[tauri::command]
 pub async fn update_income(
-    db: State<'_, AppDb>,
+    manager: State<'_, ProfileManager>,
     input: UpdateIncomeInput,
 ) -> Result<Income, String> {
+    let db = manager.active_db().await?;
     let key = extract_key(&input.id, "income");
     validate_non_empty(&key, "income id")?;
     validate_date(&input.date, "date")?;
@@ -427,7 +477,8 @@ pub async fn update_income(
 }
 
 #[tauri::command]
-pub async fn delete_income(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
+pub async fn delete_income(manager: State<'_, ProfileManager>, id: String) -> Result<bool, String> {
+    let db = manager.active_db().await?;
     let key = extract_key(&id, "income");
     validate_non_empty(&key, "income id")?;
     db.query("DELETE type::thing('income', $id)")
@@ -441,7 +492,8 @@ pub async fn delete_income(db: State<'_, AppDb>, id: String) -> Result<bool, Str
 // ----------------- EXPENSES -----------------
 
 #[tauri::command]
-pub async fn get_expenses_list(db: State<'_, AppDb>) -> Result<Vec<Expense>, String> {
+pub async fn get_expenses_list(manager: State<'_, ProfileManager>) -> Result<Vec<Expense>, String> {
+    let db = manager.active_db().await?;
     let mut response = db
         .query("SELECT * FROM expense ORDER BY date DESC, created_at DESC")
         .await
@@ -453,9 +505,10 @@ pub async fn get_expenses_list(db: State<'_, AppDb>) -> Result<Vec<Expense>, Str
 
 #[tauri::command]
 pub async fn create_expense(
-    db: State<'_, AppDb>,
+    manager: State<'_, ProfileManager>,
     input: CreateExpenseInput,
 ) -> Result<Expense, String> {
+    let db = manager.active_db().await?;
     validate_date(&input.date, "date")?;
     validate_non_empty(&input.label, "label")?;
     validate_non_negative(input.amount_idr, "amount_idr")?;
@@ -482,9 +535,10 @@ pub async fn create_expense(
 
 #[tauri::command]
 pub async fn update_expense(
-    db: State<'_, AppDb>,
+    manager: State<'_, ProfileManager>,
     input: UpdateExpenseInput,
 ) -> Result<Expense, String> {
+    let db = manager.active_db().await?;
     let key = extract_key(&input.id, "expense");
     validate_non_empty(&key, "expense id")?;
     validate_date(&input.date, "date")?;
@@ -513,7 +567,8 @@ pub async fn update_expense(
 }
 
 #[tauri::command]
-pub async fn delete_expense(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
+pub async fn delete_expense(manager: State<'_, ProfileManager>, id: String) -> Result<bool, String> {
+    let db = manager.active_db().await?;
     let key = extract_key(&id, "expense");
     validate_non_empty(&key, "expense id")?;
     db.query("DELETE type::thing('expense', $id)")
@@ -528,9 +583,10 @@ pub async fn delete_expense(db: State<'_, AppDb>, id: String) -> Result<bool, St
 
 #[tauri::command]
 pub async fn get_buffs(
-    db: State<'_, AppDb>,
+    manager: State<'_, ProfileManager>,
     account_id: Option<String>,
 ) -> Result<Vec<Buff>, String> {
+    let db = manager.active_db().await?;
     let mut response = if let Some(ref aid) = account_id {
         let key = extract_key(aid, "account");
         validate_non_empty(&key, "account id")?;
@@ -587,12 +643,20 @@ pub async fn create_buff_impl(db: &AppDb, input: CreateBuffInput) -> Result<Buff
 }
 
 #[tauri::command]
-pub async fn create_buff(db: State<'_, AppDb>, input: CreateBuffInput) -> Result<Buff, String> {
+pub async fn create_buff(
+    manager: State<'_, ProfileManager>,
+    input: CreateBuffInput,
+) -> Result<Buff, String> {
+    let db = manager.active_db().await?;
     create_buff_impl(&db, input).await
 }
 
 #[tauri::command]
-pub async fn update_buff(db: State<'_, AppDb>, input: UpdateBuffInput) -> Result<Buff, String> {
+pub async fn update_buff(
+    manager: State<'_, ProfileManager>,
+    input: UpdateBuffInput,
+) -> Result<Buff, String> {
+    let db = manager.active_db().await?;
     let key = extract_key(&input.id, "buff");
     validate_non_empty(&key, "buff id")?;
     validate_non_empty(&input.name, "name")?;
@@ -618,7 +682,8 @@ pub async fn update_buff(db: State<'_, AppDb>, input: UpdateBuffInput) -> Result
 }
 
 #[tauri::command]
-pub async fn delete_buff(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
+pub async fn delete_buff(manager: State<'_, ProfileManager>, id: String) -> Result<bool, String> {
+    let db = manager.active_db().await?;
     let key = extract_key(&id, "buff");
     validate_non_empty(&key, "buff id")?;
     db.query("DELETE type::thing('buff', $id)")
@@ -633,9 +698,10 @@ pub async fn delete_buff(db: State<'_, AppDb>, id: String) -> Result<bool, Strin
 
 #[tauri::command]
 pub async fn get_subscriptions(
-    db: State<'_, AppDb>,
+    manager: State<'_, ProfileManager>,
     account_id: Option<String>,
 ) -> Result<Vec<Subscription>, String> {
+    let db = manager.active_db().await?;
     let mut response = if let Some(ref aid) = account_id {
         let key = extract_key(aid, "account");
         validate_non_empty(&key, "account id")?;
@@ -660,9 +726,10 @@ pub async fn get_subscriptions(
 
 #[tauri::command]
 pub async fn create_subscription(
-    db: State<'_, AppDb>,
+    manager: State<'_, ProfileManager>,
     input: CreateSubscriptionInput,
 ) -> Result<Subscription, String> {
+    let db = manager.active_db().await?;
     let clean_aid = extract_key(&input.account_id, "account");
     validate_non_empty(&clean_aid, "account id")?;
     validate_non_empty(&input.name, "name")?;
@@ -731,7 +798,11 @@ pub async fn create_subscription(
 }
 
 #[tauri::command]
-pub async fn delete_subscription(db: State<'_, AppDb>, id: String) -> Result<bool, String> {
+pub async fn delete_subscription(
+    manager: State<'_, ProfileManager>,
+    id: String,
+) -> Result<bool, String> {
+    let db = manager.active_db().await?;
     let key = extract_key(&id, "subscription");
     validate_non_empty(&key, "subscription id")?;
     db.query("DELETE type::thing('subscription', $id)")
@@ -744,19 +815,13 @@ pub async fn delete_subscription(db: State<'_, AppDb>, id: String) -> Result<boo
 
 // ----------------- DATABASE RECOVERY & JSON BACKUP -----------------
 
-fn record_id_key(rid: &Option<surrealdb::RecordId>) -> String {
-    match rid {
-        Some(r) => r.key().to_string(),
-        None => String::new(),
-    }
-}
-
 #[tauri::command]
 pub async fn repair_corrupted_accounts(
-    db: State<'_, AppDb>,
-    app_data_dir: State<'_, AppDataDir>,
+    manager: State<'_, ProfileManager>,
 ) -> Result<RepairDatabaseResult, String> {
-    let backup_folder = backup_db_dir(&app_data_dir.0)?;
+    let db_dir = manager.active_db_dir().await?;
+    let backup_folder = backup_db_dir(&db_dir)?;
+    let db = manager.active_db().await?;
 
     // Collect referenced account keys from buffs & subscriptions before resetting the corrupted account table.
     let buffs: Vec<Buff> = db.select("buff").await.unwrap_or_default();
@@ -826,294 +891,28 @@ pub async fn repair_corrupted_accounts(
 }
 
 #[tauri::command]
-pub async fn export_backup_json(db: State<'_, AppDb>) -> Result<DatabaseBackup, String> {
-    let settings: Vec<Settings> = db.select("settings").await.unwrap_or_default();
-    let accounts: Vec<Account> = db
-        .select("account")
-        .await
-        .map_err(|e| format!("Failed to export accounts: {}", e))?;
-    let income: Vec<Income> = db
-        .select("income")
-        .await
-        .map_err(|e| format!("Failed to export income: {}", e))?;
-    let expenses: Vec<Expense> = db
-        .select("expense")
-        .await
-        .map_err(|e| format!("Failed to export expenses: {}", e))?;
-    let buffs: Vec<Buff> = db
-        .select("buff")
-        .await
-        .map_err(|e| format!("Failed to export buffs: {}", e))?;
-    let subscriptions: Vec<Subscription> = db
-        .select("subscription")
-        .await
-        .map_err(|e| format!("Failed to export subscriptions: {}", e))?;
-
-    Ok(DatabaseBackup {
-        version: 1,
-        app_version: env!("CARGO_PKG_VERSION").to_string(),
-        exported_at: Utc::now().to_rfc3339(),
-        settings,
-        accounts: accounts
-            .into_iter()
-            .map(|a| BackupAccount {
-                id: record_id_key(&a.id),
-                name: a.name,
-                notes: a.notes,
-                category: a.category,
-                active: a.active,
-                created_at: a.created_at,
-                updated_at: a.updated_at,
-            })
-            .collect(),
-        income: income
-            .into_iter()
-            .map(|i| BackupIncome {
-                id: record_id_key(&i.id),
-                date: i.date,
-                session_label: i.session_label,
-                bits: i.bits,
-                rate_per_million: i.rate_per_million,
-                notes: i.notes,
-                created_at: i.created_at,
-            })
-            .collect(),
-        expenses: expenses
-            .into_iter()
-            .map(|e| BackupExpense {
-                id: record_id_key(&e.id),
-                date: e.date,
-                label: e.label,
-                amount_idr: e.amount_idr,
-                notes: e.notes,
-                created_at: e.created_at,
-            })
-            .collect(),
-        buffs: buffs
-            .into_iter()
-            .map(|b| BackupBuff {
-                id: record_id_key(&b.id),
-                account_id: b.account_id,
-                name: b.name,
-                period: b.period,
-                started_at: b.started_at,
-                expires_at: b.expires_at,
-                cost_idr: b.cost_idr,
-                notes: b.notes,
-            })
-            .collect(),
-        subscriptions: subscriptions
-            .into_iter()
-            .map(|s| BackupSubscription {
-                id: record_id_key(&s.id),
-                account_id: s.account_id,
-                name: s.name,
-                start_date: s.start_date,
-                end_date: s.end_date,
-                cost_idr: s.cost_idr,
-                notes: s.notes,
-            })
-            .collect(),
-    })
+pub async fn export_backup_json(
+    manager: State<'_, ProfileManager>,
+) -> Result<DatabaseBackup, String> {
+    let db = manager.active_db().await?;
+    export_db_snapshot(&db).await
 }
 
 #[tauri::command]
 pub async fn import_backup_json(
-    db: State<'_, AppDb>,
-    app_data_dir: State<'_, AppDataDir>,
+    manager: State<'_, ProfileManager>,
     backup: DatabaseBackup,
 ) -> Result<ImportBackupResult, String> {
     if backup.version == 0 {
         return Err("Invalid backup file format (version must be >= 1)".to_string());
     }
 
-    // Always create a safety backup of the current DB before replacing data.
-    let backup_folder = backup_db_dir(&app_data_dir.0)?;
+    // Always create a safety backup of the current profile DB before replacing data.
+    let db_dir = manager.active_db_dir().await?;
+    let backup_folder = backup_db_dir(&db_dir)?;
+    let db = manager.active_db().await?;
 
-    db.query("DELETE settings; DELETE account; DELETE income; DELETE expense; DELETE buff; DELETE subscription;")
-        .await
-        .map_err(|e| format!("Failed to clear existing tables: {}", e))?;
-
-    for s in backup.settings {
-        let mut content = serde_json::Map::new();
-        content.insert("farm_name".into(), serde_json::json!(s.farm_name));
-        if let Some(rate) = s.last_used_rate {
-            content.insert("last_used_rate".into(), serde_json::json!(rate));
-        }
-        let _: Option<Settings> = db
-            .create("settings")
-            .content(serde_json::Value::Object(content))
-            .await
-            .map_err(|e| format!("Failed to restore settings: {}", e))?;
-    }
-
-    let mut accounts_count = 0usize;
-    for a in backup.accounts {
-        let mut content = serde_json::Map::new();
-        content.insert("name".into(), serde_json::json!(a.name));
-        if let Some(notes) = a.notes {
-            content.insert("notes".into(), serde_json::json!(notes));
-        }
-        if let Some(category) = a.category {
-            content.insert("category".into(), serde_json::json!(category));
-        }
-        content.insert("active".into(), serde_json::json!(a.active));
-        content.insert("created_at".into(), serde_json::json!(a.created_at));
-        content.insert("updated_at".into(), serde_json::json!(a.updated_at));
-
-        let key = clean_key(&a.id, "account");
-        if !key.is_empty() {
-            db.query("CREATE type::thing('account', $id) CONTENT $content")
-                .bind(("id", key))
-                .bind(("content", serde_json::Value::Object(content)))
-                .await
-                .map_err(|e| format!("Failed to restore account: {}", e))?;
-        } else {
-            let _: Option<Account> = db
-                .create("account")
-                .content(serde_json::Value::Object(content))
-                .await
-                .map_err(|e| format!("Failed to restore account: {}", e))?;
-        }
-        accounts_count += 1;
-    }
-
-    let mut income_count = 0usize;
-    for i in backup.income {
-        let mut content = serde_json::Map::new();
-        content.insert("date".into(), serde_json::json!(i.date));
-        if let Some(session) = i.session_label {
-            content.insert("session_label".into(), serde_json::json!(session));
-        }
-        content.insert("bits".into(), serde_json::json!(i.bits));
-        if let Some(rate) = i.rate_per_million {
-            content.insert("rate_per_million".into(), serde_json::json!(rate));
-        }
-        if let Some(notes) = i.notes {
-            content.insert("notes".into(), serde_json::json!(notes));
-        }
-        content.insert("created_at".into(), serde_json::json!(i.created_at));
-
-        let key = clean_key(&i.id, "income");
-        if !key.is_empty() {
-            db.query("CREATE type::thing('income', $id) CONTENT $content")
-                .bind(("id", key))
-                .bind(("content", serde_json::Value::Object(content)))
-                .await
-                .map_err(|e| format!("Failed to restore income: {}", e))?;
-        } else {
-            let _: Option<Income> = db
-                .create("income")
-                .content(serde_json::Value::Object(content))
-                .await
-                .map_err(|e| format!("Failed to restore income: {}", e))?;
-        }
-        income_count += 1;
-    }
-
-    let mut expenses_count = 0usize;
-    for e in backup.expenses {
-        let mut content = serde_json::Map::new();
-        content.insert("date".into(), serde_json::json!(e.date));
-        content.insert("label".into(), serde_json::json!(e.label));
-        content.insert("amount_idr".into(), serde_json::json!(e.amount_idr));
-        if let Some(notes) = e.notes {
-            content.insert("notes".into(), serde_json::json!(notes));
-        }
-        content.insert("created_at".into(), serde_json::json!(e.created_at));
-
-        let key = clean_key(&e.id, "expense");
-        if !key.is_empty() {
-            db.query("CREATE type::thing('expense', $id) CONTENT $content")
-                .bind(("id", key))
-                .bind(("content", serde_json::Value::Object(content)))
-                .await
-                .map_err(|err| format!("Failed to restore expense: {}", err))?;
-        } else {
-            let _: Option<Expense> = db
-                .create("expense")
-                .content(serde_json::Value::Object(content))
-                .await
-                .map_err(|err| format!("Failed to restore expense: {}", err))?;
-        }
-        expenses_count += 1;
-    }
-
-    let mut buffs_count = 0usize;
-    for b in backup.buffs {
-        let mut content = serde_json::Map::new();
-        content.insert(
-            "account_id".into(),
-            serde_json::json!(clean_key(&b.account_id, "account")),
-        );
-        content.insert("name".into(), serde_json::json!(b.name));
-        content.insert("period".into(), serde_json::json!(b.period));
-        content.insert("started_at".into(), serde_json::json!(b.started_at));
-        content.insert("expires_at".into(), serde_json::json!(b.expires_at));
-        if let Some(cost) = b.cost_idr {
-            content.insert("cost_idr".into(), serde_json::json!(cost));
-        }
-        if let Some(notes) = b.notes {
-            content.insert("notes".into(), serde_json::json!(notes));
-        }
-
-        let key = clean_key(&b.id, "buff");
-        if !key.is_empty() {
-            db.query("CREATE type::thing('buff', $id) CONTENT $content")
-                .bind(("id", key))
-                .bind(("content", serde_json::Value::Object(content)))
-                .await
-                .map_err(|e| format!("Failed to restore buff: {}", e))?;
-        } else {
-            let _: Option<Buff> = db
-                .create("buff")
-                .content(serde_json::Value::Object(content))
-                .await
-                .map_err(|e| format!("Failed to restore buff: {}", e))?;
-        }
-        buffs_count += 1;
-    }
-
-    let mut subscriptions_count = 0usize;
-    for s in backup.subscriptions {
-        let mut content = serde_json::Map::new();
-        content.insert(
-            "account_id".into(),
-            serde_json::json!(clean_key(&s.account_id, "account")),
-        );
-        content.insert("name".into(), serde_json::json!(s.name));
-        content.insert("start_date".into(), serde_json::json!(s.start_date));
-        content.insert("end_date".into(), serde_json::json!(s.end_date));
-        if let Some(cost) = s.cost_idr {
-            content.insert("cost_idr".into(), serde_json::json!(cost));
-        }
-        if let Some(notes) = s.notes {
-            content.insert("notes".into(), serde_json::json!(notes));
-        }
-
-        let key = clean_key(&s.id, "subscription");
-        if !key.is_empty() {
-            db.query("CREATE type::thing('subscription', $id) CONTENT $content")
-                .bind(("id", key))
-                .bind(("content", serde_json::Value::Object(content)))
-                .await
-                .map_err(|e| format!("Failed to restore subscription: {}", e))?;
-        } else {
-            let _: Option<Subscription> = db
-                .create("subscription")
-                .content(serde_json::Value::Object(content))
-                .await
-                .map_err(|e| format!("Failed to restore subscription: {}", e))?;
-        }
-        subscriptions_count += 1;
-    }
-
-    Ok(ImportBackupResult {
-        backup_folder,
-        accounts: accounts_count,
-        income: income_count,
-        expenses: expenses_count,
-        buffs: buffs_count,
-        subscriptions: subscriptions_count,
-    })
+    let mut result = restore_db_snapshot(&db, backup).await?;
+    result.backup_folder = backup_folder;
+    Ok(result)
 }
