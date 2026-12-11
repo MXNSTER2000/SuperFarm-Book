@@ -53,7 +53,7 @@ pub struct Income {
     pub bits: f64,                     // Absolute count (e.g. 50,000,000)
     pub rate_per_million: Option<f64>, // Optional: e.g. 15,000 IDR per unit (if sold)
     #[serde(default)]
-    pub currency: Option<String>,      // Optional: e.g. "Disena" | "Dalant" | "CP" | "Gold"
+    pub currency: Option<String>,      // Optional: e.g. "Disena" | "Dalant" | "CP" | "CC"
     pub notes: Option<String>,
     pub created_at: String,
 }

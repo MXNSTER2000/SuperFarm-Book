@@ -51,14 +51,14 @@ fn builtin_games() -> Vec<GameEntry> {
         GameEntry {
             id: "rf".to_string(),
             name: "RF Online".to_string(),
-            code: "RF · Race/Gold".to_string(),
+            code: "RF · Race/CC".to_string(),
             initial: "R".to_string(),
             currency_name: "Disena".to_string(),
             available_currencies: vec![
                 "Disena".to_string(),
                 "Dalant".to_string(),
                 "CP".to_string(),
-                "Gold".to_string(),
+                "CC".to_string(),
             ],
             factions: vec![
                 FactionCurrency {
@@ -214,6 +214,20 @@ impl ProfileManager {
             for builtin in builtin_games() {
                 if !parsed.games.iter().any(|g| g.id == builtin.id) {
                     parsed.games.push(builtin);
+                }
+            }
+            // Migrate initial RF preset currency "Gold" -> "CC" if unchanged from old default.
+            if let Some(rf) = parsed.games.iter_mut().find(|g| g.id == "rf") {
+                if rf.code == "RF · Race/Gold" {
+                    rf.code = "RF · Race/CC".to_string();
+                }
+                for cur in &mut rf.available_currencies {
+                    if cur == "Gold" {
+                        *cur = "CC".to_string();
+                    }
+                }
+                if rf.currency_name == "Gold" {
+                    rf.currency_name = "CC".to_string();
                 }
             }
             if !parsed.games.is_empty() {

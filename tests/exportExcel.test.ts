@@ -267,10 +267,10 @@ describe('Excel Export Engine Unit Tests', () => {
     const rfGame: GameOption = {
       id: 'rf',
       name: 'RF Online',
-      code: 'RF · Race/Gold',
+      code: 'RF · Race/CC',
       initial: 'R',
       currency_name: 'Disena',
-      available_currencies: ['Disena', 'Dalant', 'CP', 'Gold'],
+      available_currencies: ['Disena', 'Dalant', 'CP', 'CC'],
       factions: [
         { name: 'Bellato', currency: 'Dalant' },
         { name: 'Cora', currency: 'Disena' },

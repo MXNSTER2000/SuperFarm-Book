@@ -375,7 +375,7 @@ export const idTranslations: Translations = {
   'game.currencyLabel': 'Mata Uang Utama',
   'game.currencyPlaceholder': 'Mis. Zeny, Gold, Disena',
   'game.extraCurrenciesLabel': 'Daftar Mata Uang (pisah koma)',
-  'game.extraCurrenciesPlaceholder': 'Opsional, mis. Disena, Dalant, CP, Gold',
+  'game.extraCurrenciesPlaceholder': 'Opsional, mis. Disena, Dalant, CP, CC',
   'game.scaleLabel': 'Skala Satuan & Kurs',
   'game.scaleUnit': 'Satuan (x1 · / 1)',
   'game.scaleThousand': 'Ribuan (K · / 1K)',

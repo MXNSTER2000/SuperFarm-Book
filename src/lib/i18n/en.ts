@@ -375,7 +375,7 @@ export const enTranslations: Translations = {
   'game.currencyLabel': 'Primary Currency',
   'game.currencyPlaceholder': 'e.g. Zeny, Gold, Disena',
   'game.extraCurrenciesLabel': 'Currencies List (comma-separated)',
-  'game.extraCurrenciesPlaceholder': 'Optional, e.g. Disena, Dalant, CP, Gold',
+  'game.extraCurrenciesPlaceholder': 'Optional, e.g. Disena, Dalant, CP, CC',
   'game.scaleLabel': 'Unit Scale & Rate Basis',
   'game.scaleUnit': 'Unit (x1 · / 1)',
   'game.scaleThousand': 'Thousands (K · / 1K)',

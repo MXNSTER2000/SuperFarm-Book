@@ -247,7 +247,7 @@
                       <span class="text-[10.5px] text-muted-foreground font-medium">
                         {t("game.rfQuickPresetsLabel")}
                       </span>
-                      {#each ["Disena", "Dalant", "CP", "Gold"] as presetCurrency}
+                      {#each ["Disena", "Dalant", "CP", "CC"] as presetCurrency}
                         <Button
                           type="button"
                           variant={editCurrency === presetCurrency ? "default" : "outline"}
